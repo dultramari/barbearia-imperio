@@ -245,6 +245,7 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     signup:(e,p)=>AU.createUserWithEmailAndPassword(auth,e,p),
     reset:e=>AU.sendPasswordResetEmail(auth,e),
     logout:()=>AU.signOut(auth),
+    reauth:pw=>AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,pw)),
     listen:(path,cb,err)=>F.onSnapshot(F.doc(db,path),x=>cb(x.exists()?x.data():null),err),
     listenCol:(col,w,cb,err)=>F.onSnapshot(q(col,w),x=>cb(x.docs.map(d=>({...d.data(),id:d.id}))),err),
     get:async path=>{const x=await F.getDoc(F.doc(db,path));return x.exists()?x.data():null},
@@ -325,7 +326,7 @@ const ICO={fila:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
  ctrl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 11l2 2 4-4M8.5 17h7"/></svg>',
  mach:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 2h8v3H8zM7 5h10l-1 17H8z"/><path d="M10 10h4M10 14h4"/></svg>'};
 const pIco=n=>/máquina/i.test(n)?ICO.mach:/pomada|balm|gel/i.test(n)?ICO.jar:ICO.bottle;
-const homeView=()=>role?(role.papel==='dono'?'dono':role.papel==='barbeiro'?'barbeiro':'controle'):'fila';
+const homeView=()=>role?(role.papel==='dono'?'controle':role.papel==='barbeiro'?'barbeiro':'controle'):'fila';
 function tabsFor(){const t=[['fila','Fila',ICO.fila],['produtos','Produtos',ICO.prod]];
   if(role&&role.papel==='barbeiro')t.push(['barbeiro','Minha área',ICO.barb]);
   if(role&&(role.papel==='controle'||role.papel==='dono'))t.push(['controle','Controle',ICO.ctrl]);
@@ -480,7 +481,7 @@ function vCtrl(){if(!role||(role.papel!=='controle'&&role.papel!=='dono'))return
   const wait=S.fila.filter(f=>f.status==='aguardando').sort((a,b)=>a.chegada-b.chegada);
   const bs=active().slice().sort((a,b)=>(b.controlado?1:0)-(a.controlado?1:0));
   return `<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.ctrl.replace('<svg','<svg width="22" height="22"')}</span><div><h1>${esc(c.nome)}</h1><small>Tudo o que você registra fica no seu nome para o dono</small></div><span class="sp"></span><button class="btn gold sm" data-act="join">+ Cliente na fila</button>${role.papel==="dono"?"":`<button class="btn ghost sm" data-act="logout">Sair</button>`}</div>
-  <div class="kpis sec"><div class="card kpi hl"><span>Cortes registrados por você hoje</span><b>${meus.length}</b><small>${brl(meus.reduce((a,v)=>a+v.valor,0))}</small></div><div class="card kpi"><span>Produtos registrados hoje</span><b>${mp.reduce((a,v)=>a+v.qtd,0)}</b><small>${brl(mp.reduce((a,v)=>a+v.valor,0))}</small></div><div class="card kpi"><span>Aguardando</span><b>${wait.length}</b><small>na fila agora</small></div></div>
+  <div class="kpis sec"><div class="card kpi hl"><span>Cortes registrados por você hoje</span><b>${meus.length}</b><small>atendimentos finalizados</small></div><div class="card kpi"><span>Produtos registrados hoje</span><b>${mp.reduce((a,v)=>a+v.qtd,0)}</b><small>itens</small></div><div class="card kpi"><span>Aguardando</span><b>${wait.length}</b><small>na fila agora</small></div></div>
   <section class="sec"><div class="sh"><h2>Cadeiras</h2><small>Barbeiros com fila controlada aparecem primeiro</small></div><div class="chairs">${bs.map(b=>{const f=chairOf(b.id),on=isOn(b.id),nx=nextFor(b.id);
     const st=!on?'<span class="pill off">Ausente</span>':f?'<span class="pill cut">Cortando</span>':'<span class="pill free">Livre</span>';
     return `<div class="card chair" ${b.controlado?'style="border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset"':''}><div class="top">${av(b)}<div><b class="n">${esc(b.nome)}</b><br>${st}</div></div>
@@ -489,13 +490,21 @@ function vCtrl(){if(!role||(role.papel!=='controle'&&role.papel!=='dono'))return
      ${f?`<button class="btn gold" data-act="fin" data-id="${f.id}">Finalizar</button>`:`<button class="btn" data-act="call" data-b="${b.id}" ${nx&&on?'':'disabled'}>Chamar próximo</button><button class="btn ghost sm" data-act="walk" data-b="${b.id}" ${on?'':'disabled'}>Atender sem fila</button>`}
      <div class="acts" style="margin-top:2px"><button class="btn ghost sm" data-act="sellp" data-b="${b.id}">Produto</button><button class="btn ghost sm" data-act="stb" data-b="${b.id}">${on?'Pausa':'Voltar'}</button></div></div>`}).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Fila</h2><small>${wait.length} aguardando</small></div><div class="card queue">${wait.length?wait.map((f,i)=>{const r=sm[f.id];return `<div class="row"><span class="pos">${i+1}</span><div><div class="nm">${esc(f.nome)}</div><div class="sv">${esc(SV(f.servId)?.nome||'')} · ${f.barbeiroId==='any'?'qualquer barbeiro':'com '+esc(B(f.barbeiroId)?.nome||'')} · chegou ${hhmm(f.chegada)}</div></div><div style="display:flex;align-items:center;gap:6px"><div class="eta">${r?fmtW(r.eta):'—'}<small>${r?'com '+esc(B(r.bid)?.nome||''):'aguardando'}</small></div><button class="x" data-act="rmq" data-id="${f.id}" aria-label="Tirar ${esc(f.nome)} da fila">✕</button></div></div>`}).join(''):'<div class="empty"><b>Fila vazia</b>Use “+ Cliente na fila” para incluir quem chegou.</div>'}</div></section>
-  <section class="sec"><div class="sh"><h2>Seus registros de hoje</h2></div><div class="card tw"><table><thead><tr><th>Hora</th><th>Barbeiro</th><th>Item</th><th>Cliente</th><th class="n">Valor</th></tr></thead><tbody>
-   ${meus.concat(mp).sort((a,b)=>b.ts-a.ts).map(v=>`<tr><td>${hhmm(v.ts)}</td><td>${esc(B(v.barbeiroId)?.nome||'—')}</td><td><span class="tag ${v.tipo==='corte'?'cut':'prd'}">${v.tipo==='corte'?'Corte':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td class="n">${brl(v.valor)}</td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Nada registrado ainda hoje.</div></td></tr>'}</tbody></table></div></section>`}
+  <section class="sec"><div class="sh"><h2>Seus registros de hoje</h2></div><div class="card tw"><table><thead><tr><th>Hora</th><th>Barbeiro</th><th>Item</th><th>Cliente</th></tr></thead><tbody>
+   ${meus.concat(mp).sort((a,b)=>b.ts-a.ts).map(v=>`<tr><td>${hhmm(v.ts)}</td><td>${esc(B(v.barbeiroId)?.nome||'—')}</td><td><span class="tag ${v.tipo==='corte'?'cut':'prd'}">${v.tipo==='corte'?'Corte':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td></tr>`).join('')||'<tr><td colspan="4"><div class="empty">Nada registrado ainda hoje.</div></td></tr>'}</tbody></table></div></section>`}
 
 /* ===== VIEW dono ===== */
-function vDono(){if(!role||role.papel!=='dono')return vLogin();
+let donoOkAt=0;const DONO_IDLE=10*60e3;const donoOpen=()=>Date.now()-donoOkAt<DONO_IDLE;
+['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(view==='dono'&&donoOpen())donoOkAt=Date.now()},{passive:true}));
+setInterval(()=>{if(view==='dono'&&role&&role.papel==='dono'&&donoOkAt&&!donoOpen()){donoOkAt=0;render()}},15000);
+function vLock(){return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Área do dono protegida</h2><p>O caixa e os relatórios pedem a senha do dono sempre que o app é aberto e depois de 10 minutos sem uso.</p>
+  <form id="dl" style="text-align:left" novalidate><label class="fld"><span>Senha do dono</span><input class="in" id="dlp" type="password" autocomplete="current-password"></label><button class="btn big" style="width:100%" type="submit">Desbloquear</button></form>
+  <div class="err" id="dlerr"></div><p class="note" style="margin-top:8px">Não é o dono? <button class="btn ghost sm" data-act="logout">Sair desta conta</button></p></div>`}
+document.addEventListener('submit',e=>{if(e.target.id!=='dl')return;e.preventDefault();const pw=$('#dlp').value,er=$('#dlerr'),btn=e.target.querySelector('button');if(!pw){er.textContent='Digite a senha.';return}btn.disabled=true;
+  Promise.resolve(BK.reauth(pw)).then(()=>{donoOkAt=Date.now();render()}).catch(x=>{er.textContent=/invalid|wrong|credential/.test(x&&x.code||'')?'Senha incorreta.':errMsg(x);btn.disabled=false})});
+function vDono(){if(!role||role.papel!=='dono')return vLogin();if(!donoOpen())return vLock();
   const tabs=[['resumo','Resumo'],['caixa','Caixa'],['catalogo','Serviços e produtos'],['equipe','Equipe e acesso'],['config','Check-in e QR Code']];
-  let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços</small></div><span class="sp"></span><button class="btn ghost sm" data-act="logout">Sair</button></div>
+  let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços</small></div><span class="sp"></span><button class="btn ghost sm" data-act="dlock">Travar</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
    <div class="seg subtabs">${tabs.map(([k,n])=>`<button data-dt="${k}" class="${k===donoTab?'on':''}">${n}</button>`).join('')}</div>`;
   if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe();if(donoTab==='config')h+=dConfig();return h}
 function dResumo(){const L=inP(perD),st=stats(L);
@@ -642,7 +651,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='join'){if(S.cfg)mJoin(false)}
   if(act==='walk')mJoin(true,a.dataset.b);
   if(act==='leave'){const f=myEntry();if(f)confirmM('Sair da fila?','Você perde o seu lugar.','Sair da fila',()=>run(BK.del('fila/'+f.id).then(()=>{setMine(null);mineWas=null;render()}),'Você saiu da fila'))}
-  if(act==='logout'){run(BK.logout());view='fila'}
+  if(act==='dlock'){donoOkAt=0;view='fila';render();toast('Área do dono travada')}
+  if(act==='logout'){donoOkAt=0;run(BK.logout());view='fila'}
   if(act==='lmode'){lmode=lmode==='signup'?'login':'signup';render()}
   if(act==='lreset'){const em=($('#le')||{}).value||'';if(!em.trim()){$('#lerr').textContent='Digite o seu e-mail acima e toque de novo em “Esqueci a senha”.';return}run(BK.reset(em.trim()),'Enviamos um link para redefinir a senha no seu e-mail.')}
   if(act==='recheck'){resolveRole();toast('Verificando…')}
