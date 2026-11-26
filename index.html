@@ -255,10 +255,10 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     batch:async ops=>{for(let i=0;i<ops.length;i+=450){const b=F.writeBatch(db);ops.slice(i,i+450).forEach(o=>{if(o.op==='add')b.set(F.doc(F.collection(db,o.col)),o.data);else if(o.op==='set')b.set(F.doc(db,o.path),o.data);else if(o.op==='update')b.update(F.doc(db,o.path),o.data);else b.delete(F.doc(db,o.path))});await b.commit()}}}}
 function errMsg(e){const c=(e&&e.code)||'';
   if(/permission-denied/.test(c))return 'Sem permissão para isso.';
-  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c))return 'E-mail ou senha incorretos.';
-  if(/email-already-in-use/.test(c))return 'Este e-mail já tem acesso. Use “Entrar”.';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c))return 'ID ou senha incorretos.';
+  if(/email-already-in-use/.test(c))return 'Este ID já existe. Use “Entrar” ou escolha outro ID.';
   if(/weak-password/.test(c))return 'A senha precisa ter pelo menos 6 caracteres.';
-  if(/invalid-email/.test(c))return 'E-mail inválido.';
+  if(/invalid-email/.test(c))return 'ID inválido: use letras, números, ponto ou traço.';
   if(/too-many-requests/.test(c))return 'Muitas tentativas. Espere um pouco e tente de novo.';
   if(/unavailable|network/.test(c))return 'Sem internet no momento.';
   return 'Não foi possível concluir. Tente de novo.'}
@@ -286,6 +286,10 @@ async function resolveRole(){
   if(role&&view==='equipe')view=homeView();
   render()}
 const isStaff=()=>!!role;
+const IDDOM='@barbeariaimperio.app.br';
+const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
+const toEmail=v=>{v=String(v||'').trim().toLowerCase();return v.includes('@')?v:v+IDDOM};
+const showId=e=>{e=String(e||'');return e.endsWith(IDDOM)?e.slice(0,-IDDOM.length):e};
 const MINE='imperio-minha-fila';
 const getMine=()=>{try{return localStorage.getItem(MINE)}catch(_){return null}};
 const setMine=id=>{try{id?localStorage.setItem(MINE,id):localStorage.removeItem(MINE)}catch(_){}};
@@ -421,18 +425,21 @@ function vProd(){return `<div class="sh"><h2>Produtos Império</h2><small>Peça 
 /* ===== acesso da equipe ===== */
 let lmode='login';
 function vLogin(){
-  if(user&&!user.anon&&roleState==='semdono')return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Primeiro acesso</h2><p>Você está entrando como <b>${esc(user.email)}</b>. Ative este e-mail como dono da barbearia: só o dono vê o caixa e libera o acesso da equipe.</p><button class="btn gold big" style="width:100%" data-act="claim">Sou o dono, ativar</button><p style="margin-top:14px"><button class="btn ghost sm" data-act="logout">Sair</button></p></div>`;
-  if(user&&!user.anon&&roleState==='pendente')return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Acesso aguardando liberação</h2><p>Sua conta <b>${esc(user.email)}</b> foi criada. Peça ao dono para liberar este e-mail em <b>Dono → Equipe e acesso</b>.</p><div class="acts" style="justify-content:center"><button class="btn" data-act="recheck">Já liberou, verificar</button><button class="btn ghost" data-act="logout">Sair</button></div></div>`;
+  if(user&&!user.anon&&roleState==='semdono')return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Primeiro acesso</h2><p>Você está entrando como <b>${esc(showId(user.email))}</b>. Ative este ID como dono da barbearia: só o dono vê o caixa e libera o acesso da equipe.</p><button class="btn gold big" style="width:100%" data-act="claim">Sou o dono, ativar</button><p style="margin-top:14px"><button class="btn ghost sm" data-act="logout">Sair</button></p></div>`;
+  if(user&&!user.anon&&roleState==='pendente')return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Acesso aguardando liberação</h2><p>Seu acesso <b>${esc(showId(user.email))}</b> foi criado. Peça ao dono para liberar este ID em <b>Dono → Equipe e acesso</b>.</p><div class="acts" style="justify-content:center"><button class="btn" data-act="recheck">Já liberou, verificar</button><button class="btn ghost" data-act="logout">Sair</button></div></div>`;
   if(user&&!user.anon&&roleState==='carregando')return '<div class="empty">Carregando…</div>';
   const su=lmode==='signup';
-  return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>${su?'Criar meu acesso':'Área da equipe'}</h2><p>${su?'Use o seu e-mail. Depois o dono libera o seu acesso.':'Dono, barbeiros e controle da fila entram aqui.'}</p>
-   <form id="lf" style="text-align:left" novalidate><label class="fld"><span>E-mail</span><input class="in" id="le" type="email" autocomplete="email" inputmode="email"></label>
+  return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>${su?'Criar meu acesso':'Área da equipe'}</h2><p>${su?'Escolha um ID (ex.: kuan, ana.balcao) e uma senha. Depois o dono libera o seu acesso.':'Dono, barbeiros e controle da fila entram aqui com ID e senha.'}</p>
+   <form id="lf" style="text-align:left" novalidate><label class="fld"><span>ID</span><input class="in" id="le" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kuan"></label>
    <label class="fld"><span>Senha${su?' (mínimo 6 caracteres)':''}</span><input class="in" id="lp" type="password" autocomplete="${su?'new-password':'current-password'}"></label>
    <button class="btn big" style="width:100%" type="submit">${su?'Criar acesso':'Entrar'}</button></form>
    <div class="err" id="lerr"></div>
-   <div class="acts" style="justify-content:center;margin-top:6px"><button class="btn ghost sm" data-act="lmode">${su?'Já tenho acesso':'Criar meu acesso'}</button>${su?'':'<button class="btn ghost sm" data-act="lreset">Esqueci a senha</button>'}</div></div>`}
-document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDefault();const em=$('#le').value.trim(),pw=$('#lp').value,er=$('#lerr');er.textContent='';
-  if(!em||!pw){er.textContent='Preencha e-mail e senha.';return}const btn=e.target.querySelector('button');btn.disabled=true;
+   <div class="acts" style="justify-content:center;margin-top:6px"><button class="btn ghost sm" data-act="lmode">${su?'Já tenho acesso':'Criar meu acesso'}</button></div>${su?'<p class="note" style="margin-top:10px">O ID pode ter letras minúsculas, números, ponto ou traço (3 a 20 caracteres).</p>':'<p class="note" style="margin-top:10px">Esqueceu a senha? Peça ao dono para remover o seu ID e crie um novo.</p>'}</div>`}
+document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDefault();const raw=$('#le').value.trim().toLowerCase(),pw=$('#lp').value,er=$('#lerr');er.textContent='';
+  if(!raw||!pw){er.textContent='Preencha ID e senha.';return}
+  if(!raw.includes('@')&&!idOk(raw)){er.textContent='ID inválido: use de 3 a 20 letras minúsculas, números, ponto ou traço, sem espaço.';return}
+  if(lmode==='signup'&&pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  const em=toEmail(raw);const btn=e.target.querySelector('button');btn.disabled=true;
   (lmode==='signup'?BK.signup(em,pw):BK.login(em,pw)).then(()=>{lmode='login'}).catch(x=>{er.textContent=errMsg(x);btn.disabled=false})});
 
 /* ===== comissões ===== */
@@ -533,18 +540,18 @@ function dCat(){return `<section class="sec"><div class="sh"><h2>Serviços</h2><
 function dEquipe(){const acc=bid=>S.equipe.find(e=>e.papel==='barbeiro'&&e.barbeiroId===bid);
   return `<section class="sec"><div class="sh"><h2>Barbeiros</h2><small>Aparecem nas cadeiras e na fila</small></div>
   <div class="card tw"><table><thead><tr><th>Nome</th><th>Acesso</th><th>Na equipe</th><th>Fila controlada</th></tr></thead><tbody>
-  ${S.cfg.barbeiros.map(b=>`<tr><td><div style="display:flex;gap:10px;align-items:center">${av(b)}<input class="in" data-ed="barbeiros" data-id="${b.id}" data-f="nome" value="${esc(b.nome)}" aria-label="Nome"></div></td><td>${acc(b.id)?esc(acc(b.id).id):'<span class="note">sem acesso</span>'}</td><td><button class="btn sm ${b.ativo?'':'ghost'}" data-act="tgl" data-id="${b.id}">${b.ativo?'Ativo':'Inativo'}</button></td><td><button class="btn sm ${b.controlado?'gold':'ghost'}" data-act="ctrltgl" data-id="${b.id}">${b.controlado?'Sim':'Não'}</button></td></tr>`).join('')}</tbody></table></div>
+  ${S.cfg.barbeiros.map(b=>`<tr><td><div style="display:flex;gap:10px;align-items:center">${av(b)}<input class="in" data-ed="barbeiros" data-id="${b.id}" data-f="nome" value="${esc(b.nome)}" aria-label="Nome"></div></td><td>${acc(b.id)?esc(showId(acc(b.id).id)):'<span class="note">sem acesso</span>'}</td><td><button class="btn sm ${b.ativo?'':'ghost'}" data-act="tgl" data-id="${b.id}">${b.ativo?'Ativo':'Inativo'}</button></td><td><button class="btn sm ${b.controlado?'gold':'ghost'}" data-act="ctrltgl" data-id="${b.id}">${b.controlado?'Sim':'Não'}</button></td></tr>`).join('')}</tbody></table></div>
   <div class="acts"><button class="btn ghost" data-act="addbarb">+ Novo barbeiro</button></div>
   <p class="note">Com “Fila controlada”, o barbeiro não chama nem finaliza sozinho: quem faz isso é o controle da fila, e tudo fica registrado no nome de quem controlou.</p></section>
   <section class="sec"><div class="sh"><h2>Acessos</h2><small>Quem pode entrar na área da equipe</small></div>
-  <div class="card" style="padding:16px"><p class="note" style="margin:0 0 12px">1. A pessoa abre o site, toca em <b>Equipe → Criar meu acesso</b> com o e-mail dela. 2. Você cadastra o mesmo e-mail aqui e escolhe o que ela é.</p>
+  <div class="card" style="padding:16px"><p class="note" style="margin:0 0 12px">1. A pessoa abre o site, toca em <b>Equipe → Criar meu acesso</b> e escolhe um ID e uma senha. 2. Você digita o mesmo ID aqui e escolhe o que ela é.</p>
    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end" class="accf">
-    <label class="fld" style="margin:0"><span>E-mail</span><input class="in" id="ae" type="email" inputmode="email" placeholder="email@exemplo.com"></label>
+    <label class="fld" style="margin:0"><span>ID</span><input class="in" id="ae" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kuan"></label>
     <label class="fld" style="margin:0"><span>Função</span><select class="in" id="ap"><option value="barbeiro">Barbeiro</option><option value="controle">Controle da fila</option></select></label>
     <label class="fld" style="margin:0"><span>Barbeiro ou nome</span><select class="in" id="ab">${S.cfg.barbeiros.map(b=>`<option value="${b.id}">${esc(b.nome)}</option>`).join('')}</select><input class="in hide" id="an" placeholder="Nome do controle"></label>
     <button class="btn" data-act="addacc">Liberar</button></div></div>
-  <div class="card tw sec"><table><thead><tr><th>E-mail</th><th>Função</th><th>Vínculo</th><th></th></tr></thead><tbody>
-  ${S.equipe.length?S.equipe.map(e=>`<tr><td>${esc(e.id)}</td><td>${e.papel==='barbeiro'?'<span class="tag cut">Barbeiro</span>':'<span class="tag prd">Controle da fila</span>'}</td><td>${e.papel==='barbeiro'?esc(B(e.barbeiroId)?.nome||'—'):esc(e.nome||'')}</td><td><button class="x" data-act="delacc" data-id="${esc(e.id)}" aria-label="Remover acesso">✕</button></td></tr>`).join(''):'<tr><td colspan="4"><div class="empty">Nenhum acesso liberado ainda.</div></td></tr>'}</tbody></table></div></section>`}
+  <div class="card tw sec"><table><thead><tr><th>ID</th><th>Função</th><th>Vínculo</th><th></th></tr></thead><tbody>
+  ${S.equipe.length?S.equipe.map(e=>`<tr><td>${esc(showId(e.id))}</td><td>${e.papel==='barbeiro'?'<span class="tag cut">Barbeiro</span>':'<span class="tag prd">Controle da fila</span>'}</td><td>${e.papel==='barbeiro'?esc(B(e.barbeiroId)?.nome||'—'):esc(e.nome||'')}</td><td><button class="x" data-act="delacc" data-id="${esc(e.id)}" aria-label="Remover acesso">✕</button></td></tr>`).join(''):'<tr><td colspan="4"><div class="empty">Nenhum acesso liberado ainda.</div></td></tr>'}</tbody></table></div></section>`}
 function dConfig(){const L=S.cfg.local;
   return `<section class="sec"><div class="sh"><h2>Check-in por localização</h2><small>O cliente só entra na fila perto da barbearia</small></div>
   <div class="card" style="padding:18px;display:grid;gap:14px">
@@ -652,9 +659,9 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='tgl'){const b=B(a.dataset.id);b.ativo=!b.ativo;render();saveCfg()}
   if(act==='ctrltgl'){const b=B(a.dataset.id);b.controlado=!b.controlado;render();saveCfg()}
   if(act==='addbarb'){const cores=['#1e2b5e','#8a6a24','#2f6f5a','#7a3b52','#4a5568','#9c4a1a'];S.cfg.barbeiros.push({id:uid('b'),nome:'Novo barbeiro',cor:cores[S.cfg.barbeiros.length%cores.length],ativo:true,controlado:false});render();saveCfg('Adicionado: edite o nome')}
-  if(act==='addacc'){const em=$('#ae').value.trim().toLowerCase(),pa=$('#ap').value;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Digite um e-mail válido');return}
-    const data=pa==='barbeiro'?{papel:'barbeiro',barbeiroId:$('#ab').value,nome:B($('#ab').value)?.nome||''}:{papel:'controle',nome:$('#an').value.trim()||'Controle da fila'};run(BK.set('equipe/'+em,data),'Acesso liberado para '+em)}
-  if(act==='delacc'){const id=a.dataset.id;confirmM('Remover acesso?',`${esc(id)} não vai mais entrar na área da equipe.`,'Remover',()=>run(BK.del('equipe/'+id),'Acesso removido'))}
+  if(act==='addacc'){const raw=$('#ae').value.trim().toLowerCase(),pa=$('#ap').value;if(!raw.includes('@')&&!idOk(raw)){toast('ID inválido: letras minúsculas, números, ponto ou traço');return}const em=toEmail(raw);
+    const data=pa==='barbeiro'?{papel:'barbeiro',barbeiroId:$('#ab').value,nome:B($('#ab').value)?.nome||''}:{papel:'controle',nome:$('#an').value.trim()||'Controle da fila'};run(BK.set('equipe/'+em,data),'Acesso liberado para '+showId(em))}
+  if(act==='delacc'){const id=a.dataset.id;confirmM('Remover acesso?',`${esc(showId(id))} não vai mais entrar na área da equipe.`,'Remover',()=>run(BK.del('equipe/'+id),'Acesso removido'))}
   if(act==='geo-on'){S.cfg.local.on=!S.cfg.local.on;render();saveCfg(S.cfg.local.on?'Check-in por localização ligado':'Check-in por localização desligado')}
   if(act==='geo-mark'){a.disabled=true;a.textContent='Pegando a localização…';here().then(c=>{Object.assign(S.cfg.local,{lat:c.latitude,lng:c.longitude,acc:c.accuracy,on:true});render();saveCfg('Barbearia marcada aqui')}).catch(e=>{toast(e&&e.code===1?'Permita a localização no navegador':'Não foi possível pegar a localização');render()})}
   if(act==='print')printPoster();
