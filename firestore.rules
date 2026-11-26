@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function em() { return signed() && ('email' in request.auth.token) && request.auth.token.email is string ? request.auth.token.email.lower() : ''; }
+    function isDono() { return signed() && exists(/databases/$(database)/documents/config/dono)
+                          && get(/databases/$(database)/documents/config/dono).data.uid == request.auth.uid; }
+    function isEquipe() { return em() != '' && exists(/databases/$(database)/documents/equipe/$(em())); }
+    function myBarb() { return get(/databases/$(database)/documents/equipe/$(em())).data.barbeiroId; }
+    function isStaff() { return isDono() || isEquipe(); }
+
+    // dono: o primeiro e-mail que ativar vira dono; depois ninguém muda pelo app
+    match /config/dono {
+      allow read: if true;
+      allow create: if signed() && em() != '' && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['uid']);
+      allow update, delete: if false;
+    }
+    // preços, produtos, barbeiros, localização: todos leem, só o dono altera
+    match /config/geral {
+      allow read: if true;
+      allow write: if isDono();
+    }
+    // acessos da equipe (id = e-mail)
+    match /equipe/{mail} {
+      allow read: if isDono() || (em() != '' && em() == mail);
+      allow write: if isDono();
+    }
+    // pausa/ativo de cada barbeiro
+    match /status/{bid} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    // fila: qualquer pessoa vê; cliente entra e sai da própria vaga; equipe controla tudo
+    match /fila/{id} {
+      allow read: if true;
+      allow create: if isStaff() || (signed()
+                    && request.resource.data.status == 'aguardando'
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.nome is string
+                    && request.resource.data.nome.size() > 1 && request.resource.data.nome.size() <= 40);
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signed() && resource.data.uid == request.auth.uid);
+    }
+    // caixa: dono vê tudo; barbeiro vê o dele; controle vê o que registrou
+    match /vendas/{id} {
+      allow read: if isDono() || (isEquipe() && (resource.data.barbeiroId == myBarb() || resource.data.porUid == request.auth.uid));
+      allow create: if isStaff() && request.resource.data.porUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isDono();
+    }
+  }
+}
