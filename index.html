@@ -197,7 +197,7 @@ footer.ft{max-width:1180px;margin:30px auto 0;padding:18px;color:var(--mute);fon
 <header><div class="hd"><a class="lg" href="#fila" data-view="fila" aria-label="Barbearia Império, desde 2016" id="hlogo"></a><nav class="tabs" id="tabs"></nav><span class="clock" id="clk"></span></div></header>
 <main id="app"></main>
 <nav class="bnav tabs" id="bnav"></nav>
-<footer class="ft">Barbearia Império · desde 2016 · <a href="#equipe" data-view="equipe" style="color:inherit">Área da equipe</a></footer>
+<footer class="ft">Barbearia Império · desde 2016</footer>
 <div id="mod" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
 <div id="poster"></div>
@@ -331,9 +331,8 @@ function tabsFor(){const t=[['fila','Fila',ICO.fila],['produtos','Produtos',ICO.
   if(role&&role.papel==='barbeiro')t.push(['barbeiro','Minha área',ICO.barb]);
   if(role&&(role.papel==='controle'||role.papel==='dono'))t.push(['controle','Controle',ICO.ctrl]);
   if(role&&role.papel==='dono')t.push(['dono','Dono',ICO.dono]);
-  if(!role)t.push(['equipe','Equipe',ICO.barb]);
   return t}
-const canView=v=>tabsFor().some(x=>x[0]===v);
+const canView=v=>tabsFor().some(x=>x[0]===v)||(v==='equipe'&&!role);
 let view=location.hash.slice(1);let wantJoin=view==='entrar';if(!['fila','produtos','barbeiro','controle','dono','equipe'].includes(view))view='fila';
 function nav(){const t=tabsFor();if(!canView(view))view=role?homeView():(['barbeiro','controle','dono'].includes(view)?'equipe':'fila');
   const h=t.map(([v,n,i])=>`<button data-view="${v}" class="${v===view?'on':''}">${i}<span>${n}</span></button>`).join('');$('#tabs').innerHTML=h;$('#bnav').innerHTML=h;$('#bnav').style.gridTemplateColumns=`repeat(${t.length},1fr)`}
@@ -553,7 +552,7 @@ function dEquipe(){const acc=bid=>S.equipe.find(e=>e.papel==='barbeiro'&&e.barbe
   <div class="acts"><button class="btn ghost" data-act="addbarb">+ Novo barbeiro</button></div>
   <p class="note">Com “Fila controlada”, o barbeiro não chama nem finaliza sozinho: quem faz isso é o controle da fila, e tudo fica registrado no nome de quem controlou.</p></section>
   <section class="sec"><div class="sh"><h2>Acessos</h2><small>Quem pode entrar na área da equipe</small></div>
-  <div class="card" style="padding:16px"><p class="note" style="margin:0 0 12px">1. A pessoa abre o site, toca em <b>Equipe → Criar meu acesso</b> e escolhe um ID e uma senha. 2. Você digita o mesmo ID aqui e escolhe o que ela é.</p>
+  <div class="card" style="padding:16px"><p class="note" style="margin:0 0 12px">1. A pessoa abre <b>barbeariaimperio.app.br/equipe</b>, toca em <b>Criar meu acesso</b> e escolhe um ID e uma senha. 2. Você digita o mesmo ID aqui e escolhe o que ela é.</p>
    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end" class="accf">
     <label class="fld" style="margin:0"><span>ID</span><input class="in" id="ae" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kuan"></label>
     <label class="fld" style="margin:0"><span>Função</span><select class="in" id="ap"><option value="barbeiro">Barbeiro</option><option value="controle">Controle da fila</option></select></label>
