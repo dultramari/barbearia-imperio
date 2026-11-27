@@ -140,7 +140,20 @@ tfoot td{font-weight:800;background:#faf8f2}
 td .in{min-height:40px;font-size:15px}
 td .in[data-f=nome]{min-width:160px}
 .tag{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#f1efe9;color:var(--mute);white-space:nowrap}
-.tag.in{background:#e5f3ea;color:var(--ok)}.tag.out{background:#f8e6e3;color:var(--bad)}.tag.cut{background:#e9eefb;color:var(--navy)}.tag.prd{background:#f6eedb;color:#8a6a24}
+.tag.in{background:#e5f3ea;color:var(--ok)}.tag.out{background:#f8e6e3;color:var(--bad)}.tag.cut{background:#e9eefb;color:var(--navy)}.tag.prd{background:#f6eedb;color:#8a6a24}.tag.vale{background:#fdeedd;color:#a4561a}.tag.prz{background:#efe6f6;color:#6a3b8a}
+.btabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}.btabs::-webkit-scrollbar{display:none}
+.btabs button{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 8px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;color:var(--navy);cursor:pointer}
+.btabs button.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.box h3{margin:0;font-size:18px;color:var(--navy)}.box .bh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 14px 10px}
+.box .btot{font-size:13px;color:var(--mute)}.box .btot b{font-size:20px;color:var(--navy);display:block}
+.li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:11px 14px;border-top:1px solid var(--line)}.li>div{flex:1 1 150px;min-width:0}.li b{display:block}.li small{color:var(--mute)}.li .v{font-weight:800;white-space:nowrap}
+.late{color:var(--bad);font-weight:700}
+.przck{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;min-height:56px;border:1.5px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
+.przck .bx{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--navy);display:grid;place-items:center;font-weight:800;color:#fff}
+.przck.on{border-color:#6a3b8a;background:#f6effb}.przck.on .bx{background:#6a3b8a;border-color:#6a3b8a}
+.przck small{display:block;color:var(--mute);font-size:13px}
+.przf{margin-top:6px}
 .forms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .forms .card{padding:14px}.forms span{font-size:12.5px;color:var(--mute);font-weight:700}.forms b{display:block;font:800 20px Manrope;color:var(--navy);white-space:nowrap}
 @media(max-width:700px){.forms{grid-template-columns:1fr 1fr}}
@@ -230,7 +243,7 @@ const DEFCFG={comCorte:52,
   produtos:[['Gel Pierry Lohan',26],['Pomadas',30],['Pomada pistache',24],['Shampoo matizador',35],['Shampoo 3 em 1',30],['Hidratante facial',30],['Óleo para barba',35],['Pomada em pó',30],['Balm',35],['Leave in',30],['Gel 250 mg',18],['Máquina PRO',160]].map(([nome,preco],i)=>({id:'p'+(i+1),nome,preco,com:15})),
   barbeiros:[['Kauan','#1e2b5e'],['Michael','#8a6a24'],['Higor','#2f6f5a'],['Lucas','#7a3b52']].map(([nome,cor],i)=>({id:'b'+(i+1),nome,cor,ativo:true,controlado:false})),
   local:{on:false,lat:null,lng:null,acc:null,raio:10}};
-const S={cfg:null,fila:[],status:{},vendas:[],equipe:[],dono:undefined};
+const S={cfg:null,fila:[],status:{},vendas:[],equipe:[],dono:undefined,prazos:[],prazoPg:[]};
 let BK=null,user=null,role=null,roleState='carregando';
 const clean=d=>JSON.parse(JSON.stringify(d));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -269,7 +282,7 @@ function errMsg(e){const c=(e&&e.code)||'';
 const run=(p,ok)=>Promise.resolve(p).then(()=>{ok&&toast(ok)}).catch(e=>{console.error(e);toast(errMsg(e))});
 const saveCfg=ok=>run(BK.set('config/geral',clean(S.cfg)),ok);
 const errL=e=>console.error(e);
-let unsV=null,unsE=null,vFrom=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-1,1).getTime()})();
+let unsP=[],unsV=null,unsE=null,vFrom=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-1,1).getTime()})();
 function subVendas(){unsV&&unsV();unsV=null;S.vendas=[];if(!role||!user)return;
   const cb=a=>{S.vendas=a.sort((x,y)=>x.ts-y.ts);render()};
   if(role.papel==='dono')unsV=BK.listenCol('vendas',[['ts','>=',vFrom]],cb,errL);
@@ -284,7 +297,8 @@ async function resolveRole(){
   else if(S.dono.uid===user.uid){role={papel:'dono',nome:'Dono'};roleState='ok'}
   else{let e=null;try{e=await BK.get('equipe/'+String(user.email||'').toLowerCase())}catch(_){}
     if(e&&(e.papel==='barbeiro'||e.papel==='controle')){role={papel:e.papel,barbeiroId:e.barbeiroId||null,nome:e.nome||user.email};roleState='ok'}else{role=null;roleState='pendente'}}
-  subVendas();unsE&&unsE();unsE=null;S.equipe=[];
+  subVendas();unsE&&unsE();unsE=null;S.equipe=[];unsP.forEach(f=>f&&f());unsP=[];S.prazos=[];S.prazoPg=[];
+  if(role&&role.papel==='dono'){unsP=[BK.listenCol('vendas',[['tipo','==','prazo']],a=>{S.prazos=a.sort((x,y)=>x.ts-y.ts);render()},errL),BK.listenCol('vendas',[['prazoId','>=','']],a=>{S.prazoPg=a;render()},errL)]}
   if(role&&role.papel==='dono')unsE=BK.listenCol('equipe',[],a=>{S.equipe=a;render();seedAcessos()},errL);
   if(role&&!canView(view))view=homeView();
   if(role&&view==='equipe')view=homeView();
@@ -402,7 +416,7 @@ document.addEventListener('click',e=>{const c=e.target.closest('[data-cal],[data
     const prevQ=d.getDate()>15?{a:new Date(d.getFullYear(),d.getMonth(),1).getTime(),b:new Date(d.getFullYear(),d.getMonth(),15).getTime()}:{a:new Date(d.getFullYear(),d.getMonth()-1,16).getTime(),b:new Date(d.getFullYear(),d.getMonth(),0).getTime()};
     const Q=[{a:new Date(y,mo,1).getTime(),b:Math.min(new Date(y,mo,15).getTime(),today)},{a:new Date(y,mo,16).getTime(),b:Math.min(new Date(y,mo,last).getTime(),today)},{a:addD(today,-14),b:today},prevQ];
     perD=Q[+c.dataset.q15];calSel=null;if(perD===prevQ)calM=new Date(new Date(prevQ.a).getFullYear(),new Date(prevQ.a).getMonth(),1).getTime();render()}});
-let perB='hoje',perD='hoje',donoTab='resumo';
+let perB='hoje',perD='hoje',donoTab='resumo',dBarb=null,showPg=false;
 
 /* ===== VIEW fila ===== */
 function myEntry(){const id=getMine();return id?S.fila.find(f=>f.id===id):null}
@@ -452,14 +466,14 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDef
   (lmode==='signup'?BK.signup(em,pw):BK.login(em,pw)).then(()=>{lmode='login'}).catch(x=>{er.textContent=errMsg(x);btn.disabled=false})});
 
 /* ===== comissões ===== */
-function stats(list){const o={cortes:0,vCortes:0,cCortes:0,prods:0,vProds:0,cProds:0,entr:0,said:0,formas:{pix:0,dinheiro:0,debito:0,credito:0}};
-  list.forEach(v=>{if(v.tipo==='corte'){o.cortes++;o.vCortes+=v.valor;o.cCortes+=v.comValor}else if(v.tipo==='produto'){o.prods+=v.qtd;o.vProds+=v.valor;o.cProds+=v.comValor}else if(v.tipo==='entrada')o.entr+=v.valor;else if(v.tipo==='saida')o.said+=v.valor;
-    if(v.tipo!=='saida'&&o.formas[v.forma]!=null)o.formas[v.forma]+=v.valor;if(v.tipo==='saida'&&o.formas[v.forma]!=null)o.formas[v.forma]-=v.valor});
-  o.fat=o.vCortes+o.vProds+o.entr;o.com=o.cCortes+o.cProds;return o}
+function stats(list){const o={cortes:0,vCortes:0,cCortes:0,prods:0,vProds:0,cProds:0,entr:0,said:0,vales:0,formas:{pix:0,dinheiro:0,debito:0,credito:0}};
+  list.forEach(v=>{if(v.tipo==='corte'){o.cortes++;o.vCortes+=v.valor;o.cCortes+=v.comValor}else if(v.tipo==='produto'){o.prods+=v.qtd;o.vProds+=v.valor;o.cProds+=v.comValor}else if(v.tipo==='entrada')o.entr+=v.valor;else if(v.tipo==='saida')o.said+=v.valor;else if(v.tipo==='vale')o.vales+=v.valor;
+    const out=v.tipo==='saida'||v.tipo==='vale';if(v.tipo!=='prazo'&&o.formas[v.forma]!=null)o.formas[v.forma]+=out?-v.valor:v.valor});
+  o.fat=o.vCortes+o.vProds+o.entr;o.com=o.cCortes+o.cProds;o.receber=o.com-o.vales;return o}
 
 /* ===== VIEW barbeiro ===== */
 function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return vLogin();const b=B(role.barbeiroId),f=chairOf(b.id),on=isOn(b.id),nx=nextFor(b.id);
-  const mine=inP(perB).filter(v=>v.barbeiroId===b.id),st=stats(mine);
+  const mine=inP(perB).filter(v=>v.barbeiroId===b.id&&v.tipo!=='prazo'),st=stats(mine);
   const waitMine=S.fila.filter(x=>x.status==='aguardando'&&(x.barbeiroId===b.id||x.barbeiroId==='any')).sort((a,c)=>a.chegada-c.chegada);
   return `<div class="who-bar">${av(b)}<div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}</small></div><span class="sp"></span>
    <button class="btn ghost sm" data-act="stb" data-b="${b.id}">${on?'Fazer pausa':'Voltar a atender'}</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
@@ -478,9 +492,9 @@ function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return v
     <div class="card kpi"><span>Comissão de cortes</span><b>${brl(st.cCortes)}</b><small>${pct(S.cfg.comCorte)} sobre cada corte</small></div>
     <div class="card kpi"><span>Produtos vendidos</span><b>${st.prods}</b><small>${brl(st.vProds)} em produtos</small></div>
     <div class="card kpi"><span>Comissão de produtos</span><b>${brl(st.cProds)}</b><small>por produto vendido</small></div>
-    <div class="card kpi hl"><span>Total a receber</span><b>${brl(st.com)}</b><small>${perName(perB).toLowerCase()}</small></div></div>
+    ${st.vales?`<div class="card kpi"><span>Vales recebidos</span><b>− ${brl(st.vales)}</b><small>adiantamentos</small></div>`:''}<div class="card kpi hl"><span>Total a receber</span><b>${brl(st.receber)}</b><small>${perName(perB).toLowerCase()}${st.vales?' · já descontados os vales':''}</small></div></div>
    <div class="card sec tw"><table><thead><tr><th>Quando</th><th>Item</th><th>Cliente</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead><tbody>
-    ${mine.length?mine.slice().reverse().map(v=>`<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?'cut':'prd'}">${v.tipo==='corte'?'Corte':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td class="n">${brl(v.valor)}</td><td class="n">${brl(v.comValor)}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">Nenhum atendimento neste período.</div></td></tr>`}</tbody></table></div></section>`}
+    ${mine.length?mine.slice().reverse().map(v=>`<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?'cut':v.tipo==='vale'?'vale':'prd'}">${v.tipo==='corte'?'Corte':v.tipo==='vale'?'Vale':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td class="n">${v.tipo==='vale'?'':brl(v.valor)}</td><td class="n">${v.tipo==='vale'?'− '+brl(v.valor):brl(v.comValor)}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">Nenhum atendimento neste período.</div></td></tr>`}</tbody></table></div></section>`}
 
 
 /* ===== VIEW controle da fila ===== */
@@ -511,10 +525,10 @@ function vLock(){return `<div class="card login"><div class="lgf">${logo('full')
 document.addEventListener('submit',e=>{if(e.target.id!=='dl')return;e.preventDefault();const pw=$('#dlp').value,er=$('#dlerr'),btn=e.target.querySelector('button');if(!pw){er.textContent='Digite a senha.';return}btn.disabled=true;
   Promise.resolve(BK.reauth(pw)).then(()=>{donoOkAt=Date.now();render()}).catch(x=>{er.textContent=/invalid|wrong|credential/.test(x&&x.code||'')?'Senha incorreta.':errMsg(x);btn.disabled=false})});
 function vDono(){if(!role||role.papel!=='dono')return vLogin();if(!donoOpen())return vLock();
-  const tabs=[['resumo','Resumo'],['caixa','Caixa'],['catalogo','Serviços e produtos'],['equipe','Equipe e acesso'],['config','Check-in e QR Code']];
+  const tabs=[['resumo','Resumo'],['caixa','Caixa'],['barbeiros','Barbeiros'],['catalogo','Serviços e produtos'],['equipe','Equipe e acesso'],['config','Check-in e QR Code']];
   let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços</small></div><span class="sp"></span><button class="btn ghost sm" data-act="dlock">Travar</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
    <div class="seg subtabs">${tabs.map(([k,n])=>`<button data-dt="${k}" class="${k===donoTab?'on':''}">${n}</button>`).join('')}</div>`;
-  if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe();if(donoTab==='config')h+=dConfig();return h}
+  if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='barbeiros')h+=dBarbs();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe();if(donoTab==='config')h+=dConfig();return h}
 function dResumo(){const L=inP(perD),st=stats(L);
   const per=S.cfg.barbeiros.map(b=>({b,s:stats(L.filter(v=>v.barbeiroId===b.id))}));
   const pm={};L.filter(v=>v.tipo==='produto').forEach(v=>{pm[v.nome]=pm[v.nome]||{q:0,v:0,c:0};pm[v.nome].q+=v.qtd;pm[v.nome].v+=v.valor;pm[v.nome].c+=v.comValor});
@@ -525,9 +539,9 @@ function dResumo(){const L=inP(perD),st=stats(L);
    <div class="card kpi"><span>Produtos vendidos</span><b>${st.prods}</b><small>${brl(st.vProds)}</small></div>
    <div class="card kpi"><span>Comissões a pagar</span><b>${brl(st.com)}</b><small>cortes ${brl(st.cCortes)} · produtos ${brl(st.cProds)}</small></div>
    <div class="card kpi"><span>Fica para a casa</span><b>${brl(st.fat-st.com-st.said)}</b><small>após comissões${st.said?' e saídas':''}</small></div></div>
-  <div class="card sec tw"><table><thead><tr><th>Barbeiro</th><th class="n">Cortes</th><th class="n">Em cortes</th><th class="n">Produtos</th><th class="n">Em produtos</th><th class="n">Pelo controle</th><th class="n">Comissão</th></tr></thead><tbody>
-   ${per.map(({b,s})=>`<tr><td><span style="display:inline-flex;align-items:center;gap:8px">${av(b).replace('class="av"','class="av" style="width:28px;height:28px;font-size:12px;background:'+esc(b.cor)+'"')}${esc(b.nome)}</span></td><td class="n">${s.cortes}</td><td class="n">${brl(s.vCortes)}</td><td class="n">${s.prods}</td><td class="n">${brl(s.vProds)}</td><td class="n">${L.filter(v=>v.tipo==='corte'&&v.barbeiroId===b.id&&v.por&&v.por.t==='controle').length}</td><td class="n"><b>${brl(s.com)}</b></td></tr>`).join('')}</tbody>
-   <tfoot><tr><td>Total</td><td class="n">${st.cortes}</td><td class="n">${brl(st.vCortes)}</td><td class="n">${st.prods}</td><td class="n">${brl(st.vProds)}</td><td class="n">${L.filter(v=>v.tipo==='corte'&&v.por&&v.por.t==='controle').length}</td><td class="n">${brl(st.com)}</td></tr></tfoot></table></div>
+  <div class="card sec tw"><table><thead><tr><th>Barbeiro</th><th class="n">Cortes</th><th class="n">Em cortes</th><th class="n">Produtos</th><th class="n">Em produtos</th><th class="n">Pelo controle</th><th class="n">Comissão</th><th class="n">Vales</th><th class="n">A receber</th></tr></thead><tbody>
+   ${per.map(({b,s})=>`<tr><td><span style="display:inline-flex;align-items:center;gap:8px">${av(b).replace('class="av"','class="av" style="width:28px;height:28px;font-size:12px;background:'+esc(b.cor)+'"')}${esc(b.nome)}</span></td><td class="n">${s.cortes}</td><td class="n">${brl(s.vCortes)}</td><td class="n">${s.prods}</td><td class="n">${brl(s.vProds)}</td><td class="n">${L.filter(v=>v.tipo==='corte'&&v.barbeiroId===b.id&&v.por&&v.por.t==='controle').length}</td><td class="n">${brl(s.com)}</td><td class="n">${s.vales?'− '+brl(s.vales):'—'}</td><td class="n"><b>${brl(s.receber)}</b></td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Total</td><td class="n">${st.cortes}</td><td class="n">${brl(st.vCortes)}</td><td class="n">${st.prods}</td><td class="n">${brl(st.vProds)}</td><td class="n">${L.filter(v=>v.tipo==='corte'&&v.por&&v.por.t==='controle').length}</td><td class="n">${brl(st.com)}</td><td class="n">${st.vales?'− '+brl(st.vales):'—'}</td><td class="n">${brl(st.receber)}</td></tr></tfoot></table></div>
   ${ctrlTable(L)}
   <div class="grid2 sec"><div class="card tw"><div style="padding:14px 12px 0"><h2 style="font-size:17px;color:var(--navy)">Produtos vendidos</h2></div><table><thead><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Total</th></tr></thead><tbody>
    ${Object.keys(pm).length?Object.entries(pm).sort((a,b)=>b[1].v-a[1].v).map(([n,o])=>`<tr><td>${esc(n)}</td><td class="n">${o.q}</td><td class="n">${brl(o.v)}</td></tr>`).join(''):'<tr><td colspan="3"><div class="empty">Nenhum produto vendido no período.</div></td></tr>'}</tbody></table></div>
@@ -537,14 +551,14 @@ function ctrlTable(L){const mine=L.filter(v=>v.por&&v.por.t==='controle');const 
   return `<div class="card sec tw"><div style="padding:14px 12px 0"><h2 style="font-size:17px;color:var(--navy)">Controle da fila</h2><p class="note" style="margin:4px 0 0">Cortes e produtos registrados por quem controla a fila, separados por barbeiro.</p></div><table><thead><tr><th>Controle</th><th>Barbeiro</th><th class="n">Cortes</th><th class="n">Em cortes</th><th class="n">Produtos</th></tr></thead><tbody>
   ${users.length?users.map(u=>{const x=mine.filter(v=>v.porUid===u),nome=x[0].por.nome,bids=[...new Set(x.map(v=>v.barbeiroId))];
    return bids.map((bid,i)=>{const y=x.filter(v=>v.barbeiroId===bid),ct=y.filter(v=>v.tipo==='corte');return `<tr><td>${i?'':esc(nome)}</td><td>${esc(B(bid)?.nome||'—')}</td><td class="n">${ct.length}</td><td class="n">${brl(ct.reduce((a,v)=>a+v.valor,0))}</td><td class="n">${y.filter(v=>v.tipo==='produto').reduce((a,v)=>a+v.qtd,0)}</td></tr>`}).join('')}).join(''):'<tr><td colspan="5"><div class="empty">Nada registrado pelo controle no período.</div></td></tr>'}</tbody></table></div>`}
-function dCaixa(){const L=inP(perD),st=stats(L),saldo=st.fat-st.said;
+function dCaixa(){const L=inP(perD).filter(v=>v.tipo!=='prazo'),st=stats(L),saldo=st.fat-st.said-st.vales;
   const F=[['pix','Pix'],['dinheiro','Dinheiro'],['debito','Débito'],['credito','Crédito']];
   return `<section class="sec"><div class="sh"><h2>Caixa</h2>${segD()}</div>${calPanel()}
-  <div class="kpis"><div class="card kpi"><span>Entradas</span><b>${brl(st.fat)}</b></div><div class="card kpi"><span>Saídas</span><b>${brl(st.said)}</b></div><div class="card kpi hl"><span>Saldo</span><b>${brl(saldo)}</b><small>${L.length} lançamentos</small></div></div>
+  <div class="kpis"><div class="card kpi"><span>Entradas</span><b>${brl(st.fat)}</b></div><div class="card kpi"><span>Saídas</span><b>${brl(st.said+st.vales)}</b>${st.vales?`<small>inclui ${brl(st.vales)} em vales</small>`:''}</div><div class="card kpi hl"><span>Saldo</span><b>${brl(saldo)}</b><small>${L.length} lançamentos</small></div></div>
   <div class="forms sec">${F.map(([k,n])=>`<div class="card"><span>${n}</span><b>${brl(st.formas[k])}</b></div>`).join('')}</div>
   <div class="acts"><button class="btn" data-act="mov" data-t="entrada">+ Entrada avulsa</button><button class="btn ghost" data-act="mov" data-t="saida">− Registrar saída</button></div>
   <div class="card sec tw"><table><thead><tr><th>Quando</th><th>Lançamento</th><th>Barbeiro</th><th>Pagamento</th><th class="n">Valor</th><th></th></tr></thead><tbody>
-   ${L.length?L.slice().reverse().map(v=>`<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?'cut':v.tipo==='produto'?'prd':v.tipo==='saida'?'out':'in'}">${({corte:'Corte',produto:'Produto',entrada:'Entrada',saida:'Saída'})[v.tipo]}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}${v.cliente?` <span class="note">· ${esc(v.cliente)}</span>`:''}</td><td>${esc(B(v.barbeiroId)?.nome||'—')}${v.por&&v.por.t==='controle'?`<br><span class="note">pelo ${esc(v.por.nome)}</span>`:''}</td><td>${esc(({pix:'Pix',dinheiro:'Dinheiro',debito:'Débito',credito:'Crédito'})[v.forma]||'—')}</td><td class="n" style="color:${v.tipo==='saida'?'var(--bad)':'inherit'}">${v.tipo==='saida'?'−':''}${brl(v.valor)}</td><td><button class="x" data-act="delv" data-id="${v.id}" aria-label="Estornar">✕</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty"><b>Nenhum lançamento no período</b>Os atendimentos finalizados pelos barbeiros entram aqui automaticamente.</div></td></tr>'}</tbody></table></div></section>`}
+   ${L.length?L.slice().reverse().map(v=>`<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?'cut':v.tipo==='produto'?'prd':v.tipo==='saida'?'out':v.tipo==='vale'?'vale':'in'}">${v.prazoId?'Corte a prazo':({corte:'Corte',produto:'Produto',entrada:'Entrada',saida:'Saída',vale:'Vale'})[v.tipo]}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}${v.cliente?` <span class="note">· ${esc(v.cliente)}</span>`:''}</td><td>${esc(B(v.barbeiroId)?.nome||'—')}${v.por&&v.por.t==='controle'?`<br><span class="note">pelo ${esc(v.por.nome)}</span>`:''}</td><td>${esc(({pix:'Pix',dinheiro:'Dinheiro',debito:'Débito',credito:'Crédito'})[v.forma]||'—')}</td><td class="n" style="color:${v.tipo==='saida'||v.tipo==='vale'?'var(--bad)':'inherit'}">${v.tipo==='saida'?'−':''}${brl(v.valor)}</td><td><button class="x" data-act="delv" data-id="${v.id}" aria-label="Estornar">✕</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty"><b>Nenhum lançamento no período</b>Os atendimentos finalizados pelos barbeiros entram aqui automaticamente.</div></td></tr>'}</tbody></table></div></section>`}
 function dCat(){return `<section class="sec"><div class="sh"><h2>Serviços</h2><small>Alterações valem para os próximos atendimentos</small></div>
   <div class="card" style="padding:16px;display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:12px"><label class="fld" style="margin:0"><span>Comissão do barbeiro em todos os cortes (%)</span><input class="in" style="width:130px;text-align:right" inputmode="decimal" data-gl="comCorte" value="${S.cfg.comCorte.toLocaleString('pt-BR',{minimumFractionDigits:2})}"></label><p class="note" style="margin:0 0 10px">Vale para todos os serviços: ${pct(S.cfg.comCorte)} sobre o valor de cada corte.</p></div>
   <div class="card tw"><table><thead><tr><th>Serviço</th><th class="n">Preço (R$)</th><th class="n">Comissão (R$)</th><th class="n">Tempo (min)</th><th></th></tr></thead><tbody>
@@ -607,10 +621,13 @@ function drawFin(){const f=M.k==='fin'?S.fila.find(x=>x.id===M.fid):null,s=f?SV(
   openM(`<h3>${f?'Finalizar atendimento':'Vender produto'}</h3><p class="sub">${f?esc(f.nome)+' · '+esc(s?.nome||''):'Venda avulsa no nome de '+esc(B(M.bid)?.nome||'')+'.'}</p>
   ${f?`<div class="plist"><div class="row"><div><b>${esc(s?.nome||'')}</b><small>Serviço</small></div><b>${brl(s?.preco)}</b></div></div>`:`<label class="fld"><span>Cliente (opcional)</span><input class="in" id="sc" maxlength="40" value="${esc(M.cliente)}"></label>`}
   <div class="fld" style="margin-top:12px"><span>${f?'Vendeu algum produto?':'Produtos'}</span><div class="plist">${S.cfg.produtos.map(p=>{const q=M.itens[p.id]||0;return `<div class="row"><div><b>${esc(p.nome)}</b><small>${brl(p.preco)}</small></div><div class="qty"><button data-q="-" data-id="${p.id}" aria-label="Menos">−</button><b>${q}</b><button data-q="+" data-id="${p.id}" aria-label="Mais">+</button></div></div>`}).join('')}</div></div>
-  <div class="fld"><span>Pagamento</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>
-  <div class="tot"><span>Total</span><span>${brl(tot)}</span></div>
-  <div class="err" id="ferr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="finok" ${!f&&!pv?'disabled':''}>Registrar ${brl(tot)}</button></div>`)}
-mbox.addEventListener('input',e=>{if(e.target.id==='sc')M.cliente=e.target.value});
+  ${f?`<button type="button" class="przck ${M.prazo?'on':''}" data-pz role="checkbox" aria-checked="${!!M.prazo}"><span class="bx">${M.prazo?'✓':''}</span><span><b>Corte a prazo</b><small>O cliente paga o corte depois</small></span></button>
+  ${M.prazo?`<div class="przf"><label class="fld"><span>Telefone do cliente (opcional)</span><input class="in" id="ft" inputmode="tel" maxlength="20" value="${esc(M.tel||'')}" placeholder="(11) 90000-0000"></label>
+   <label class="fld"><span>Combinou de pagar em (opcional)</span><input class="in" id="fv" type="date" value="${esc(M.venc||'')}"></label></div>`:''}`:''}
+  ${M.prazo&&!pv?'':`<div class="fld"><span>${M.prazo?'Pagamento dos produtos':'Pagamento'}</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>`}
+  ${M.prazo?`<div class="tot"><span>Fica a prazo</span><span>${brl(s?.preco)}</span></div>${pv?`<div class="tot" style="margin-top:4px"><span>Paga agora</span><span>${brl(pv)}</span></div>`:''}`:`<div class="tot"><span>Total</span><span>${brl(tot)}</span></div>`}
+  <div class="err" id="ferr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="finok" ${!f&&!pv?'disabled':''}>${M.prazo?'Registrar a prazo':'Registrar '+brl(tot)}</button></div>`)}
+mbox.addEventListener('input',e=>{if(e.target.id==='sc')M.cliente=e.target.value;if(e.target.id==='ft')M.tel=e.target.value;if(e.target.id==='fv')M.venc=e.target.value});
 function mMov(t){M={k:'mov',t,forma:'dinheiro'};openM(`<h3>${t==='saida'?'Registrar saída':'Entrada avulsa'}</h3><p class="sub">${t==='saida'?'Compras, contas, vales.':'Qualquer valor que entrou fora dos atendimentos.'}</p>
   <label class="fld"><span>Descrição</span><input class="in" id="md" maxlength="60" placeholder="${t==='saida'?'Ex.: compra de lâminas':'Ex.: troco inicial'}"></label>
   <label class="fld"><span>Valor (R$)</span><input class="in" id="mv" inputmode="decimal" placeholder="0,00"></label>
@@ -621,7 +638,8 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
   if(t.dataset.m==='close'){closeM();return}
   if(t.dataset.js){M.serv=t.dataset.js;drawJoin();return}
   if(t.dataset.jb){M.barb=t.dataset.jb;drawJoin();return}
-  if(t.dataset.fm){M.forma=t.dataset.fm;if(M.k==='mov'){mbox.querySelectorAll('[data-fm]').forEach(b=>b.classList.toggle('on',b.dataset.fm===M.forma))}else drawFin();return}
+  if(t.dataset.pz!=null){M.prazo=!M.prazo;drawFin();return}
+  if(t.dataset.fm){M.forma=t.dataset.fm;if(M.k==='mov'||M.k==='vale'||M.k==='przpg'){mbox.querySelectorAll('[data-fm]').forEach(b=>b.classList.toggle('on',b.dataset.fm===M.forma))}else drawFin();return}
   if(t.dataset.q){const id=t.dataset.id;M.itens[id]=Math.max(0,(M.itens[id]||0)+(t.dataset.q==='+'?1:-1));if(!M.itens[id])delete M.itens[id];drawFin();return}
   if(t.dataset.m==='joinok'){const n=M.nome.trim();if(n.length<2){$('#jerr').textContent='Digite o nome.';return}if(t.disabled)return;
     if(M.k==='walk'){if(chairOf(M.barb)){$('#jerr').textContent='Finalize o atendimento atual primeiro.';return}const now=Date.now();t.disabled=true;
@@ -634,12 +652,63 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
         setMine(id);mineWas='aguardando';closeM();render();scrollTo(0,0);toast('Você entrou na fila, '+n.split(' ')[0])}
       catch(e){console.error(e);$('#jerr').textContent=errMsg(e);t.disabled=false;t.textContent='Confirmar'}})();return}
   if(t.dataset.m==='finok'){if(t.disabled)return;const f=M.k==='fin'?S.fila.find(x=>x.id===M.fid):null,ts=Date.now(),bid=f?f.barbeiroId:M.bid,forma=M.forma,ac=actor();const cli=f?f.nome:(M.cliente||'').trim();const ops=[];
-    if(f){const s=SV(f.servId)||{nome:'Serviço',preco:0},cp=S.cfg.comCorte;ops.push({op:'add',col:'vendas',data:{ts,tipo:'corte',barbeiroId:bid,itemId:f.servId,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma,cliente:cli,qtd:1,espera:mins((f.inicio||ts)-f.chegada),...ac}});ops.push({op:'del',path:'fila/'+f.id})}
+    if(f&&M.prazo){const s=SV(f.servId)||{nome:'Serviço',preco:0},cp=S.cfg.comCorte;ops.push({op:'add',col:'vendas',data:{ts,tipo:'prazo',barbeiroId:bid,itemId:f.servId,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma:null,cliente:cli,tel:(M.tel||'').trim(),venc:M.venc?new Date(M.venc+'T12:00:00').getTime():null,qtd:1,...ac}});ops.push({op:'del',path:'fila/'+f.id})}
+    else if(f){const s=SV(f.servId)||{nome:'Serviço',preco:0},cp=S.cfg.comCorte;ops.push({op:'add',col:'vendas',data:{ts,tipo:'corte',barbeiroId:bid,itemId:f.servId,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma,cliente:cli,qtd:1,espera:mins((f.inicio||ts)-f.chegada),...ac}});ops.push({op:'del',path:'fila/'+f.id})}
     Object.entries(M.itens).forEach(([id,q])=>{const p=PR(id);if(!p)return;ops.push({op:'add',col:'vendas',data:{ts,tipo:'produto',barbeiroId:bid,itemId:id,nome:p.nome,valor:r2(p.preco*q),pct:p.com,comValor:r2(p.preco*q*p.com/100),forma,cliente:cli,qtd:q,...ac}})});
-    if(!ops.length)return;t.disabled=true;run(BK.batch(ops).then(()=>closeM()),f?'Atendimento registrado':'Venda registrada').finally(()=>{t.disabled=false});return}
+    if(!ops.length)return;t.disabled=true;run(BK.batch(ops).then(()=>closeM()),f?(M.prazo?'Corte a prazo registrado':'Atendimento registrado'):'Venda registrada').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='movok'){const d=$('#md').value.trim(),v=parseFloat($('#mv').value.replace(/\./g,'').replace(',','.'));if(!d||!(v>0)){$('#merr').textContent='Preencha descrição e valor.';return}
     run(BK.add('vendas',{ts:Date.now(),tipo:M.t,nome:d,valor:r2(v),comValor:0,forma:M.forma,qtd:1,barbeiroId:null,...actor()}).then(()=>closeM()),'Lançamento salvo');return}
+  if(t.dataset.m==='valeok'){const v=parseFloat($('#mv').value.replace(/\./g,'').replace(',','.')),d=$('#md').value.trim();if(!(v>0)){$('#merr').textContent='Digite o valor do vale.';return}
+    t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'vale',nome:d||'Vale',valor:r2(v),comValor:0,forma:M.forma,qtd:1,barbeiroId:M.bid,...actor()}).then(()=>closeM()),'Vale lançado').finally(()=>{t.disabled=false});return}
+  if(t.dataset.m==='przok'){const c=$('#pc').value.trim(),s=SV($('#ps').value),pv=$('#pv').value;if(c.length<2){$('#merr').textContent='Digite o nome do cliente.';return}if(!s)return;
+    const cp=S.cfg.comCorte,venc=pv?new Date(pv+'T12:00:00').getTime():null;
+    t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'prazo',barbeiroId:M.bid,itemId:s.id,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma:null,cliente:c,tel:$('#pt').value.trim(),venc,qtd:1,...actor()}).then(()=>closeM()),'Corte a prazo salvo').finally(()=>{t.disabled=false});return}
+  if(t.dataset.m==='przpgok'){const p=S.prazos.find(x=>x.id===M.id);if(!p||pagoDe(p.id))return closeM();const cp=S.cfg.comCorte;
+    t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'corte',barbeiroId:p.barbeiroId,itemId:p.itemId,nome:p.nome,valor:p.valor,pct:cp,comValor:r2(p.valor*cp/100),forma:M.forma,cliente:p.cliente,qtd:1,prazoId:p.id,feitoEm:p.ts,...actor()}).then(()=>closeM()),'Recebido! Entrou no caixa.').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='cfok'){const fn=M.fn;closeM();fn&&fn();return}});
+
+
+/* ===== Barbeiros: fluxo, vales e corte a prazo ===== */
+const pagoDe=id=>S.prazoPg.find(v=>v.prazoId===id);
+function dBarbs(){const bs=S.cfg.barbeiros;if(!bs.length)return '<div class="card sec"><div class="empty">Cadastre barbeiros em Equipe e acesso.</div></div>';
+  if(!B(dBarb))dBarb=bs[0].id;const b=B(dBarb),L=inP(perD).filter(v=>v.barbeiroId===b.id),st=stats(L);
+  const vales=L.filter(v=>v.tipo==='vale'),pend=S.prazos.filter(p=>p.barbeiroId===b.id&&!pagoDe(p.id)),pendT=pend.reduce((a,p)=>a+p.valor,0);
+  const pgs=L.filter(v=>v.prazoId),today=day0(Date.now());
+  const fluxo=L.filter(v=>v.tipo!=='prazo');
+  return `<section class="sec"><div class="btabs" role="tablist" aria-label="Barbeiros">${bs.map(x=>{const np=S.prazos.filter(p=>p.barbeiroId===x.id&&!pagoDe(p.id)).length;return `<button role="tab" aria-selected="${x.id===b.id}" class="${x.id===b.id?'on':''}" data-db="${x.id}">${av(x).replace('class="av"','class="av" style="width:32px;height:32px;font-size:13px;background:'+esc(x.cor)+'"')}${esc(x.nome)}${np?` <span class="tag prz">${np}</span>`:''}</button>`}).join('')}</div>
+  <div class="sh"><h2>${esc(b.nome)}</h2>${segD()}</div>${calPanel()}
+  <div class="kpis"><div class="card kpi"><span>Cortes</span><b>${st.cortes}</b><small>${brl(st.vCortes)}</small></div>
+   <div class="card kpi"><span>Produtos</span><b>${st.prods}</b><small>${brl(st.vProds)}</small></div>
+   <div class="card kpi"><span>Comissão</span><b>${brl(st.com)}</b><small>cortes ${brl(st.cCortes)} · produtos ${brl(st.cProds)}</small></div>
+   <div class="card kpi"><span>Vales</span><b>${st.vales?'− '+brl(st.vales):brl(0)}</b><small>${vales.length} adiantamento${vales.length===1?'':'s'}</small></div>
+   <div class="card kpi hl"><span>A receber</span><b>${brl(st.receber)}</b><small>comissão − vales</small></div></div>
+  <div class="boxes sec">
+   <div class="card box"><div class="bh"><div><h3>Vales</h3><div class="btot">adiantamentos no período<b>${brl(st.vales)}</b></div></div><button class="btn gold" data-act="vale" data-b="${b.id}">+ Lançar vale</button></div>
+    ${vales.length?vales.slice().reverse().map(v=>`<div class="li"><div><b>${esc(v.nome)}</b><small>${dmy(v.ts)} ${hhmm(v.ts)} · ${esc(({pix:'Pix',dinheiro:'Dinheiro',debito:'Débito',credito:'Crédito'})[v.forma]||'—')}</small></div><span class="v" style="color:var(--bad)">− ${brl(v.valor)}</span><button class="btn ghost sm" data-act="delv" data-id="${v.id}" aria-label="Apagar vale">✕</button></div>`).join(''):'<div class="empty">Nenhum vale neste período.</div>'}
+    <p class="note" style="padding:10px 14px 14px;margin:0">O vale sai do caixa e é descontado da comissão do ${esc(b.nome)}.</p></div>
+   <div class="card box"><div class="bh"><div><h3>Corte a prazo</h3><div class="btot">${pend.length} a receber<b>${brl(pendT)}</b></div></div><button class="btn gold" data-act="prazo" data-b="${b.id}">+ Corte a prazo</button></div>
+    ${pend.length?pend.map(p=>{const late=p.venc&&p.venc<today;return `<div class="li"><div><b>${esc(p.cliente)}</b><small>${esc(p.nome)} · feito ${dmy(p.ts)}${p.venc?` · <span class="${late?'late':''}">${late?'venceu':'vence'} ${dmy(p.venc)}</span>`:''}${p.tel?` · ${esc(p.tel)}`:''}</small></div><span class="v">${brl(p.valor)}</span><button class="btn sm" data-act="przpg" data-id="${p.id}">Recebi</button><button class="btn ghost sm" data-act="przdel" data-id="${p.id}" aria-label="Apagar">✕</button></div>`}).join(''):'<div class="empty">Nenhum corte a prazo pendente.</div>'}
+    ${pgs.length?`<button class="btn ghost sm" style="margin:10px 14px 0" data-act="przshow">${showPg?'Esconder':'Ver'} recebidos no período (${pgs.length})</button>${showPg?pgs.slice().reverse().map(v=>`<div class="li"><div><b>${esc(v.cliente||'')}</b><small>${esc(v.nome)} · recebido ${dmy(v.ts)}</small></div><span class="v" style="color:var(--ok)">${brl(v.valor)}</span></div>`).join(''):''}`:''}
+    <p class="note" style="padding:10px 14px 14px;margin:0">Só entra no caixa e na comissão quando o cliente paga (botão Recebi).</p></div>
+  </div>
+  <div class="card sec tw"><div style="padding:14px 12px 0"><h2 style="font-size:17px;color:var(--navy)">Fluxo do ${esc(b.nome)} · ${esc(perName(perD).toLowerCase())}</h2></div><table><thead><tr><th>Quando</th><th>Lançamento</th><th>Cliente</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead><tbody>
+   ${fluxo.length?fluxo.slice().reverse().map(v=>{const vl=v.tipo==='vale';return `<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?(v.prazoId?'prz':'cut'):vl?'vale':'prd'}">${v.prazoId?'A prazo pago':v.tipo==='corte'?'Corte':vl?'Vale':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td class="n">${vl?'':brl(v.valor)}</td><td class="n" style="${vl?'color:var(--bad)':''}">${vl?'− '+brl(v.valor):brl(v.comValor)}</td></tr>`}).join(''):'<tr><td colspan="5"><div class="empty">Nada lançado neste período.</div></td></tr>'}</tbody>
+   <tfoot><tr><td colspan="4">A receber (comissão − vales)</td><td class="n">${brl(st.receber)}</td></tr></tfoot></table></div></section>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-db]');if(!t)return;dBarb=t.dataset.db;showPg=false;render()});
+function mVale(bid){M={k:'vale',bid,forma:'dinheiro'};const b=B(bid);openM(`<h3>Vale para ${esc(b.nome)}</h3><p class="sub">Adiantamento: sai do caixa e é descontado da comissão.</p>
+  <label class="fld"><span>Valor (R$)</span><input class="in" id="mv" inputmode="decimal" placeholder="0,00"></label>
+  <label class="fld"><span>Observação (opcional)</span><input class="in" id="md" maxlength="60" placeholder="Ex.: adiantamento da semana"></label>
+  <div class="fld"><span>Saiu do caixa em</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>
+  <div class="err" id="merr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="valeok">Lançar vale</button></div>`)}
+function mPrazo(bid){M={k:'prazo',bid};const b=B(bid),sv=S.cfg.servicos;openM(`<h3>Corte a prazo · ${esc(b.nome)}</h3><p class="sub">O cliente cortou agora e paga depois.</p>
+  <label class="fld"><span>Nome do cliente</span><input class="in" id="pc" maxlength="40" placeholder="Ex.: João da padaria"></label>
+  <label class="fld"><span>Telefone (opcional)</span><input class="in" id="pt" inputmode="tel" maxlength="20" placeholder="(11) 90000-0000"></label>
+  <label class="fld"><span>Serviço</span><select class="in" id="ps">${sv.map(x=>`<option value="${x.id}">${esc(x.nome)} · ${brl(x.preco)}</option>`).join('')}</select></label>
+  <label class="fld"><span>Combinou de pagar em (opcional)</span><input class="in" id="pv" type="date"></label>
+  <div class="err" id="merr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="przok">Salvar corte a prazo</button></div>`)}
+function mPrzPg(id){const p=S.prazos.find(x=>x.id===id);if(!p)return;M={k:'przpg',id,forma:'pix'};openM(`<h3>Receber de ${esc(p.cliente)}</h3><p class="sub">${esc(p.nome)} com ${esc(B(p.barbeiroId)?.nome||'')} · ${brl(p.valor)}. Entra no caixa e na comissão hoje.</p>
+  <div class="fld"><span>Como pagou</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>
+  <div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="przpgok">Confirmar recebimento</button></div>`)}
 
 /* ===== localização ===== */
 function distM(a,b,c,d){const r=x=>x*Math.PI/180,R=6371e3,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
@@ -671,6 +740,11 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='sellp')mSell(a.dataset.b);
   if(act==='rmq'){const f=S.fila.find(x=>x.id===a.dataset.id);if(f)confirmM('Tirar da fila?',`${esc(f.nome)} sai da fila.`,'Tirar da fila',()=>run(BK.del('fila/'+f.id)))}
   if(act==='mov')mMov(a.dataset.t);
+  if(act==='vale')mVale(a.dataset.b);
+  if(act==='prazo')mPrazo(a.dataset.b);
+  if(act==='przpg')mPrzPg(a.dataset.id);
+  if(act==='przshow'){showPg=!showPg;render()}
+  if(act==='przdel'){const p=S.prazos.find(x=>x.id===a.dataset.id);if(p)confirmM('Apagar corte a prazo?',`${esc(p.cliente)} · ${esc(p.nome)} · ${brl(p.valor)} sai da lista de pendentes.`,'Apagar',()=>run(BK.del('vendas/'+p.id),'Apagado'))}
   if(act==='delv'){const v=S.vendas.find(x=>x.id===a.dataset.id);if(v)confirmM('Estornar lançamento?',`${esc(v.nome)} · ${brl(v.valor)} sai do caixa e da comissão.`,'Estornar',()=>run(BK.del('vendas/'+v.id),'Estornado'))}
   if(act==='additem'){const k=a.dataset.k;S.cfg[k].push(k==='servicos'?{id:uid('s'),nome:'Novo serviço',preco:30,dur:30}:{id:uid('p'),nome:'Novo produto',preco:0,com:15});render();saveCfg('Adicionado: edite nome e preço')}
   if(act==='delitem'){const k=a.dataset.k,it=S.cfg[k].find(x=>x.id===a.dataset.id);if(it)confirmM('Remover?',`${esc(it.nome)} deixa de aparecer. O histórico de vendas continua.`,'Remover',()=>{S.cfg[k]=S.cfg[k].filter(x=>x.id!==it.id);render();saveCfg()})}
