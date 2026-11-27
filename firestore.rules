@@ -53,5 +53,63 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isDono();
     }
+  
+    // ======================= v2 (recomeço do zero) =======================
+    function isDono2() { return signed() && exists(/databases/$(database)/documents/v2_dono/info)
+                          && get(/databases/$(database)/documents/v2_dono/info).data.uid == request.auth.uid; }
+    function isEquipe2() { return em() != '' && exists(/databases/$(database)/documents/v2_equipe/$(em())); }
+    function myBarb2() { return get(/databases/$(database)/documents/v2_equipe/$(em())).data.barbeiroId; }
+    function isStaff2() { return isDono2() || isEquipe2(); }
+    function barbMail(m) { return m.matches('^[a-z0-9._-]+@barbearia[.]com$') && m != 'barbearia@imperio.com'
+                          && !exists(/databases/$(database)/documents/v2_bloqueados/$(m)); }
+
+    // dono: só o login barbearia@imperio.com, uma única vez
+    match /v2_dono/info {
+      allow read: if true;
+      allow create: if em() == 'barbearia@imperio.com' && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['uid']);
+      allow update, delete: if false;
+    }
+    match /v2_config/geral {
+      allow read: if true;
+      allow write: if isDono2();
+    }
+    // barbeiros: todos veem; o próprio barbeiro (nome@barbearia.com) se cadastra; o dono edita e exclui
+    match /v2_barbeiros/{id} {
+      allow read: if true;
+      allow write: if isDono2();
+      allow create: if em() != '' && em() == id && barbMail(id);
+    }
+    match /v2_bloqueados/{id} {
+      allow read: if signed();
+      allow write: if isDono2();
+    }
+    match /v2_equipe/{mail} {
+      allow read: if isDono2() || (em() != '' && em() == mail);
+      allow write: if isDono2();
+      allow create: if em() != '' && em() == mail && barbMail(mail)
+                    && request.resource.data.papel == 'barbeiro' && request.resource.data.barbeiroId == mail
+                    && request.resource.data.keys().hasOnly(['papel','barbeiroId','nome']);
+    }
+    match /v2_status/{bid} {
+      allow read: if true;
+      allow write: if isStaff2();
+    }
+    match /v2_fila/{id} {
+      allow read: if true;
+      allow create: if isStaff2() || (signed()
+                    && request.resource.data.status == 'aguardando'
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.nome is string
+                    && request.resource.data.nome.size() > 1 && request.resource.data.nome.size() <= 40);
+      allow update: if isStaff2();
+      allow delete: if isStaff2() || (signed() && resource.data.uid == request.auth.uid);
+    }
+    match /v2_vendas/{id} {
+      allow read: if isDono2() || (isEquipe2() && (resource.data.barbeiroId == myBarb2() || resource.data.porUid == request.auth.uid));
+      allow create: if isStaff2() && request.resource.data.porUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isDono2();
+    }
   }
 }
