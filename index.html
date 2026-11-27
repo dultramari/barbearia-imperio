@@ -244,6 +244,8 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     anon:()=>AU.signInAnonymously(auth),
     login:(e,p)=>AU.signInWithEmailAndPassword(auth,e,p),
     signup:(e,p)=>AU.createUserWithEmailAndPassword(auth,e,p),
+    createUser:async(e,p)=>{const sec=A.getApps().find(x=>x.name==='sec')||A.initializeApp(FB,'sec');const sa=AU.getAuth(sec);
+      try{await AU.createUserWithEmailAndPassword(sa,e,p)}catch(x){if(!/email-already-in-use/.test(x.code||''))throw x}finally{try{await AU.signOut(sa)}catch(_){}}},
     reset:e=>AU.sendPasswordResetEmail(auth,e),
     logout:()=>AU.signOut(auth),
     reauth:pw=>AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,pw)),
@@ -283,10 +285,16 @@ async function resolveRole(){
   else{let e=null;try{e=await BK.get('equipe/'+String(user.email||'').toLowerCase())}catch(_){}
     if(e&&(e.papel==='barbeiro'||e.papel==='controle')){role={papel:e.papel,barbeiroId:e.barbeiroId||null,nome:e.nome||user.email};roleState='ok'}else{role=null;roleState='pendente'}}
   subVendas();unsE&&unsE();unsE=null;S.equipe=[];
-  if(role&&role.papel==='dono')unsE=BK.listenCol('equipe',[],a=>{S.equipe=a;render()},errL);
+  if(role&&role.papel==='dono')unsE=BK.listenCol('equipe',[],a=>{S.equipe=a;render();seedAcessos()},errL);
   if(role&&!canView(view))view=homeView();
   if(role&&view==='equipe')view=homeView();
   render()}
+/* acessos pedidos pelo administrador (cria uma vez, quando o dono abre o app) */
+const SEED=[['higor@barbearia.com','Higor'],['lucas@barbearia.com','Lucas']];let seeding=false;
+async function seedAcessos(){if(seeding||!role||role.papel!=='dono'||!BK.createUser||!S.cfg||S.cfg.acessosSeed1)return;
+  const falta=SEED.filter(([em])=>!S.equipe.some(x=>x.id===em));if(!falta.length){S.cfg.acessosSeed1=true;saveCfg();return}seeding=true;
+  try{for(const [em,nome] of falta){await BK.createUser(em,'123321');await BK.set('equipe/'+em,{papel:'controle',nome})}
+    S.cfg.acessosSeed1=true;saveCfg();toast('Acessos da fila criados: Higor e Lucas')}catch(e){console.error(e);seeding=false}}
 const isStaff=()=>!!role;
 const IDDOM='@barbeariaimperio.app.br';
 const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
