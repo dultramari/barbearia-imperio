@@ -25,6 +25,10 @@ service cloud.firestore {
     match /equipe/{mail} {
       allow read: if isDono() || (em() != '' && em() == mail);
       allow write: if isDono();
+      // logins pré-cadastrados criam o próprio acesso de barbeiro (sem o dono liberar)
+      allow create: if em() != '' && em() == mail && mail in ['michael@imperio.com']
+                    && request.resource.data.papel == 'barbeiro'
+                    && request.resource.data.keys().hasOnly(['papel','barbeiroId','nome']);
     }
     // pausa/ativo de cada barbeiro
     match /status/{bid} {

@@ -257,6 +257,7 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     onAuth:cb=>AU.onAuthStateChanged(auth,u=>cb(u?{uid:u.uid,email:u.email,anon:u.isAnonymous,pwOk:u.displayName==='pw-ok'}:null)),
     anon:()=>AU.signInAnonymously(auth),
     login:(e,p)=>AU.signInWithEmailAndPassword(auth,e,p),
+    signupRaw:(e,p)=>AU.createUserWithEmailAndPassword(auth,e,p),
     signup:async(e,p)=>{const c=await AU.createUserWithEmailAndPassword(auth,e,p);try{localStorage.setItem('imp-pwok-'+c.user.uid,'1')}catch(_){}try{await AU.updateProfile(c.user,{displayName:'pw-ok'})}catch(_){}return c},
     createUser:async(e,p)=>{const sec=A.getApps().find(x=>x.name==='sec')||A.initializeApp(FB,'sec');const sa=AU.getAuth(sec);
       try{await AU.createUserWithEmailAndPassword(sa,e,p)}catch(x){if(!/email-already-in-use/.test(x.code||''))throw x}finally{try{await AU.signOut(sa)}catch(_){}}},
@@ -297,7 +298,8 @@ async function resolveRole(){
   else if(S.dono===undefined){return}
   else if(S.dono===null){role=null;roleState='semdono'}
   else if(S.dono.uid===user.uid){role={papel:'dono',nome:'Dono'};roleState='ok'}
-  else{let e=null;try{e=await BK.get('equipe/'+String(user.email||'').toLowerCase())}catch(_){}
+  else{let e=null;const mail=String(user.email||'').toLowerCase();try{e=await BK.get('equipe/'+mail)}catch(_){}
+    if(!e&&PRE[mail]&&S.cfg){const b=S.cfg.barbeiros.find(x=>slugId(x.nome)===PRE[mail].barb);if(b){const d={papel:'barbeiro',barbeiroId:b.id,nome:b.nome};try{await BK.set('equipe/'+mail,d);e=d}catch(x){console.error(x)}}}
     if(e&&(e.papel==='barbeiro'||e.papel==='controle')){role={papel:e.papel,barbeiroId:e.barbeiroId||null,nome:e.nome||user.email};roleState='ok'}else{role=null;roleState='pendente'}}
   subVendas();unsE&&unsE();unsE=null;S.equipe=[];unsP.forEach(f=>f&&f());unsP=[];S.prazos=[];S.prazoPg=[];
   if(role&&role.papel==='dono'){unsP=[BK.listenCol('vendas',[['tipo','==','prazo']],a=>{S.prazos=a.sort((x,y)=>x.ts-y.ts);render()},errL),BK.listenCol('vendas',[['prazoId','>=','']],a=>{S.prazoPg=a;render()},errL)]}
@@ -324,6 +326,8 @@ async function seedMichael(){if(seeding2||!role||role.papel!=='dono'||!BK.create
   const b=S.cfg.barbeiros.find(x=>slugId(x.nome)==='michael');if(!b)return;seeding2=true;
   try{await BK.createUser('michael@barbearia.com','123321');await BK.set('equipe/michael@barbearia.com',{papel:'barbeiro',barbeiroId:b.id,nome:b.nome});
     S.cfg.acessosSeed2=true;await BK.set('config/geral',clean(S.cfg));toast('Acesso do Michael criado')}catch(e){console.error(e);seeding2=false}}
+/* logins pré-cadastrados: entram com a senha inicial, sem o dono liberar, e trocam a senha no 1º acesso */
+const PRE={'michael@imperio.com':{barb:'michael',ini:'123321'}};
 const isStaff=()=>!!role;
 const IDDOM='@barbeariaimperio.app.br';
 const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
@@ -478,7 +482,8 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDef
   if(!raw.includes('@')&&!idOk(raw)){er.textContent='ID inválido: use de 3 a 20 letras minúsculas, números, ponto ou traço, sem espaço.';return}
   if(lmode==='signup'&&pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
   const em=toEmail(raw);const btn=e.target.querySelector('button');btn.disabled=true;
-  (lmode==='signup'?BK.signup(em,pw):BK.login(em,pw)).then(()=>{lmode='login'}).catch(x=>{er.textContent=errMsg(x);btn.disabled=false})});
+  const pre=PRE[em];
+  (lmode==='signup'?BK.signup(em,pw):BK.login(em,pw).catch(x=>{if(pre&&pw===pre.ini&&/invalid|not-found|credential/.test(x&&x.code||''))return BK.signupRaw?BK.signupRaw(em,pw):BK.signup(em,pw);throw x})).then(()=>{lmode='login'}).catch(x=>{er.textContent=errMsg(x);btn.disabled=false})});
 
 /* ===== comissões ===== */
 function stats(list){const o={cortes:0,vCortes:0,cCortes:0,prods:0,vProds:0,cProds:0,entr:0,said:0,vales:0,formas:{pix:0,dinheiro:0,debito:0,credito:0}};
