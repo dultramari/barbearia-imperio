@@ -62,7 +62,8 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px}
 @media(max-width:900px){.chairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .chair{padding:16px;display:flex;flex-direction:column;gap:10px;position:relative}
 .chair .top{display:flex;align-items:center;gap:10px}
-.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel;color:#fff;flex:none;background:var(--navy)}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel;color:#fff;flex:none;background:var(--navy);overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
+.avbtn{position:relative;border:0;padding:0;background:none;cursor:pointer;border-radius:50%}.avbtn .cam{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;border:2px solid #fff}
 .chair b.n{font-weight:800;font-size:16px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .pill.cut{background:#e9eefb;color:var(--navy)}.pill.free{background:#e5f3ea;color:var(--ok)}.pill.off{background:#f1efe9;color:var(--mute)}
@@ -149,6 +150,7 @@ td .in[data-f=nome]{min-width:160px}
 .box .btot{font-size:13px;color:var(--mute)}.box .btot b{font-size:20px;color:var(--navy);display:block}
 .li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:11px 14px;border-top:1px solid var(--line)}.li>div{flex:1 1 150px;min-width:0}.li b{display:block}.li small{color:var(--mute)}.li .v{font-weight:800;white-space:nowrap}
 .late{color:var(--bad);font-weight:700}
+.lnk{border:0;background:none;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
 .pwrap{position:relative;display:block}.pwrap .in{padding-right:48px;width:100%}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer;border-radius:10px}.eye:hover{color:var(--navy)}
 .tag.fm-credito{background:#e8ecf8;color:#23408f}.tag.fm-debito{background:#e6f2f5;color:#1f6475}.tag.fm-dinheiro{background:#e5f3ea;color:#2f6f3a}.tag.fm-pix{background:#e3f5f1;color:#14806b}
 .przck{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;min-height:56px;border:1.5px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
@@ -338,6 +340,10 @@ const PRE={};
 function linkPre(){return;if(!role||role.papel!=='dono'||!S.cfg)return;Object.entries(PRE).forEach(([mail,p])=>{if(S.equipe.some(x=>x.id===mail)||(S.cfg.preOff||{})[mail])return;const bb=S.cfg.barbeiros.find(x=>slugId(x.nome)===p.barb);if(bb)BK.set('equipe/'+mail,{papel:'barbeiro',barbeiroId:bb.id,nome:bb.nome}).catch(errL)})}
 const EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEX='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.7-1.2"/></svg>';
 function eyes(root){(root||document).querySelectorAll('input[type=password]:not([data-eye])').forEach(i=>{i.dataset.eye='1';const w=document.createElement('span');w.className='pwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);const b=document.createElement('button');b.type='button';b.className='eye';b.setAttribute('aria-label','Mostrar senha');b.innerHTML=EYE;b.onclick=ev=>{ev.preventDefault();const sh=i.type==='password';i.type=sh?'text':'password';b.innerHTML=sh?EYEX:EYE;b.setAttribute('aria-label',sh?'Esconder senha':'Mostrar senha')};w.appendChild(b)})}
+document.addEventListener('change',e=>{if(e.target.id!=='fotoIn')return;const f=e.target.files&&e.target.files[0],bid=e.target.dataset.b;if(!f)return;
+  const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{const N=200,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),m=Math.min(img.width,img.height);
+    x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,N,N);URL.revokeObjectURL(url);const d=c.toDataURL('image/jpeg',.82);
+    run(BK.set('status/'+bid,Object.assign(stData(bid),{foto:d})),'Foto atualizada')};img.onerror=()=>toast('Não consegui abrir essa imagem.');img.src=url});
 const isStaff=()=>!!role;
 const IDDOM='@barbearia.com';
 const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
@@ -357,7 +363,9 @@ const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pct=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 const r2=v=>Math.round(v*100+1e-6)/100;
 const ini=n=>String(n||'?').trim().slice(0,1).toUpperCase();
-const av=b=>`<span class="av" style="background:${esc(b.cor)}">${esc(ini(b.nome))}</span>`;
+const fotoOf=id=>{const f=S.status[id]&&S.status[id].foto;return typeof f==='string'&&f.startsWith('data:image/')?f:''};
+const av=b=>{const f=fotoOf(b.id);return `<span class="av" style="background:${esc(b.cor)}">${f?`<img src="${f}" alt="">`:esc(ini(b.nome))}</span>`};
+const stData=id=>{const o=Object.assign({},S.status[id]||{});delete o.id;return o};
 const B=id=>S.cfg.barbeiros.find(b=>b.id===id);
 const SV=id=>S.cfg.servicos.find(s=>s.id===id);
 const PR=id=>S.cfg.produtos.find(p=>p.id===id);
@@ -515,7 +523,7 @@ function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return v
   const mine=inP(perB).filter(v=>v.barbeiroId===b.id&&v.tipo!=='prazo'),st=stats(mine);
   const myV=mine.filter(v=>v.tipo==='vale'),myPz=S.vendas.filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),pgOf=id=>S.vendas.find(v=>v.prazoId===id),pzPend=myPz.filter(p=>!pgOf(p.id)),pzPer=inP(perB).filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),day=day0(Date.now());
   const waitMine=S.fila.filter(x=>x.status==='aguardando'&&(x.barbeiroId===b.id||x.barbeiroId==='any')).sort((a,c)=>a.chegada-c.chegada);
-  return `<div class="who-bar">${av(b)}<div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}</small></div><span class="sp"></span>
+  return `<div class="who-bar"><button class="avbtn" data-act="foto" aria-label="${fotoOf(b.id)?'Trocar':'Colocar'} minha foto">${av(b)}<span class="cam"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="fotoIn" accept="image/*" hidden data-b="${esc(b.id)}"><div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}${fotoOf(b.id)?` · <button class="lnk" data-act="fotodel" data-b="${esc(b.id)}">remover foto</button>`:' · toque no círculo para pôr sua foto'}</small></div><span class="sp"></span>
    <button class="btn ghost sm" data-act="stb" data-b="${b.id}">${on?'Fazer pausa':'Voltar a atender'}</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
   <div class="grid2 sec">
    <div class="card mychair">${f?`<span class="now">Na sua cadeira há ${mins(Date.now()-f.inicio)} min</span><div class="cn">${esc(f.nome)}</div><div class="cs">${esc(SV(f.servId)?.nome||'')} · ${brl(SV(f.servId)?.preco)}</div>
@@ -823,7 +831,9 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='lreset'){const em=($('#le')||{}).value||'';if(!em.trim()){$('#lerr').textContent='Digite o seu e-mail acima e toque de novo em “Esqueci a senha”.';return}run(BK.reset(em.trim()),'Enviamos um link para redefinir a senha no seu e-mail.')}
   if(act==='recheck'){resolveRole();toast('Verificando…')}
   if(act==='claim'){a.disabled=true;run((async()=>{await BK.set('dono/info',{uid:user.uid});if(!S.cfg)await BK.set('config/geral',clean(DEFCFG))})(),'Pronto! Você é o dono.')}
-  if(act==='stb'){const b=a.dataset.b;run(BK.set('status/'+b,{on:!isOn(b)}))}
+  if(act==='stb'){const b=a.dataset.b;run(BK.set('status/'+b,Object.assign(stData(b),{on:!isOn(b)})))}
+  if(act==='foto'){const i=$('#fotoIn');i&&i.click()}
+  if(act==='fotodel'){const b=a.dataset.b;const d=stData(b);delete d.foto;run(BK.set('status/'+b,d),'Foto removida')}
   if(act==='call'){const bid=a.dataset.b,nx=nextFor(bid);if(!nx||chairOf(bid))return;run(BK.update('fila/'+nx.id,{status:'cortando',barbeiroId:bid,inicio:Date.now()}),'Chame: '+nx.nome)}
   if(act==='fin')mFin(a.dataset.id);
   if(act==='sellp')mSell(a.dataset.b);
