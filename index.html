@@ -228,7 +228,7 @@ const SITE='https://barbeariaimperio.app.br';
 const DEFCFG={comCorte:52,
   servicos:[{id:'s1',nome:'Corte simples',preco:30,dur:30},{id:'s2',nome:'Corte + sobrancelha',preco:35,dur:35},{id:'s3',nome:'Corte + cavanhaque',preco:40,dur:40},{id:'s4',nome:'Corte + barba',preco:50,dur:50}],
   produtos:[['Gel Pierry Lohan',26],['Pomadas',30],['Pomada pistache',24],['Shampoo matizador',35],['Shampoo 3 em 1',30],['Hidratante facial',30],['Óleo para barba',35],['Pomada em pó',30],['Balm',35],['Leave in',30],['Gel 250 mg',18],['Máquina PRO',160]].map(([nome,preco],i)=>({id:'p'+(i+1),nome,preco,com:15})),
-  barbeiros:[['Kuan','#1e2b5e'],['Michael','#8a6a24'],['Higor','#2f6f5a'],['Lucas','#7a3b52']].map(([nome,cor],i)=>({id:'b'+(i+1),nome,cor,ativo:true,controlado:false})),
+  barbeiros:[['Kauan','#1e2b5e'],['Michael','#8a6a24'],['Higor','#2f6f5a'],['Lucas','#7a3b52']].map(([nome,cor],i)=>({id:'b'+(i+1),nome,cor,ativo:true,controlado:false})),
   local:{on:false,lat:null,lng:null,acc:null,raio:10}};
 const S={cfg:null,fila:[],status:{},vendas:[],equipe:[],dono:undefined};
 let BK=null,user=null,role=null,roleState='carregando';
@@ -430,8 +430,8 @@ function vLogin(){
   if(user&&!user.anon&&roleState==='pendente')return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Acesso aguardando liberação</h2><p>Seu acesso <b>${esc(showId(user.email))}</b> foi criado. Peça ao dono para liberar este ID em <b>Dono → Equipe e acesso</b>.</p><div class="acts" style="justify-content:center"><button class="btn" data-act="recheck">Já liberou, verificar</button><button class="btn ghost" data-act="logout">Sair</button></div></div>`;
   if(user&&!user.anon&&roleState==='carregando')return '<div class="empty">Carregando…</div>';
   const su=lmode==='signup';
-  return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>${su?'Criar meu acesso':'Área da equipe'}</h2><p>${su?'Escolha um ID (ex.: kuan, ana.balcao) e uma senha. Depois o dono libera o seu acesso.':'Dono, barbeiros e controle da fila entram aqui com ID e senha.'}</p>
-   <form id="lf" style="text-align:left" novalidate><label class="fld"><span>ID</span><input class="in" id="le" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kuan"></label>
+  return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>${su?'Criar meu acesso':'Área da equipe'}</h2><p>${su?'Escolha um ID (ex.: kauan, ana.balcao) e uma senha. Depois o dono libera o seu acesso.':'Dono, barbeiros e controle da fila entram aqui com ID e senha.'}</p>
+   <form id="lf" style="text-align:left" novalidate><label class="fld"><span>ID</span><input class="in" id="le" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kauan"></label>
    <label class="fld"><span>Senha${su?' (mínimo 6 caracteres)':''}</span><input class="in" id="lp" type="password" autocomplete="${su?'new-password':'current-password'}"></label>
    <button class="btn big" style="width:100%" type="submit">${su?'Criar acesso':'Entrar'}</button></form>
    <div class="err" id="lerr"></div>
@@ -555,7 +555,7 @@ function dEquipe(){const acc=bid=>S.equipe.find(e=>e.papel==='barbeiro'&&e.barbe
   <section class="sec"><div class="sh"><h2>Acessos</h2><small>Quem pode entrar na área da equipe</small></div>
   <div class="card" style="padding:16px"><p class="note" style="margin:0 0 12px">1. A pessoa abre <b>barbeariaimperio.app.br/equipe</b>, toca em <b>Criar meu acesso</b> e escolhe um ID e uma senha. 2. Você digita o mesmo ID aqui e escolhe o que ela é.</p>
    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end" class="accf">
-    <label class="fld" style="margin:0"><span>ID</span><input class="in" id="ae" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kuan"></label>
+    <label class="fld" style="margin:0"><span>ID</span><input class="in" id="ae" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: kauan"></label>
     <label class="fld" style="margin:0"><span>Função</span><select class="in" id="ap"><option value="barbeiro">Barbeiro</option><option value="controle">Controle da fila</option></select></label>
     <label class="fld" style="margin:0"><span>Barbeiro ou nome</span><select class="in" id="ab">${S.cfg.barbeiros.map(b=>`<option value="${b.id}">${esc(b.nome)}</option>`).join('')}</select><input class="in hide" id="an" placeholder="Nome do controle"></label>
     <button class="btn" data-act="addacc">Liberar</button></div></div>
