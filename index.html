@@ -252,8 +252,9 @@ const S={barbs:[],cfg:null,fila:[],status:{},vendas:[],equipe:[],dono:undefined,
 let BK=null,user=null,role=null,roleState='carregando';
 const clean=d=>JSON.parse(JSON.stringify(d));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function fixCfg(d){const c=Object.assign(clean(DEFCFG),d);c.local=Object.assign(clean(DEFCFG.local),d.local||{});c.barbeiros=clean(S.barbs);return c}
-function applyBarbs(){if(S.cfg)S.cfg.barbeiros=clean(S.barbs)}
+function fixCfg(d){const c=Object.assign(clean(DEFCFG),d);c.local=Object.assign(clean(DEFCFG.local),d.local||{});c.barbeiros=clean(S.barbs).map(b=>Object.assign(b,{nome:nmOf(b)}));return c}
+const nmOf=b=>{const n=S.status[b.id]&&S.status[b.id].nome;return typeof n==='string'&&n.trim()?n.trim().slice(0,24):b.nome};
+function applyBarbs(){if(S.cfg)S.cfg.barbeiros=clean(S.barbs).map(b=>Object.assign(b,{nome:nmOf(b)}))}
 const capName=m=>{const l=String(m).split('@')[0].replace(/[._-]+/g,' ').trim();return l.replace(/\b\w/g,c=>c.toUpperCase())||'Barbeiro'};
 async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/';
   const [A,AU,F]=await Promise.all([import(U+'firebase-app.js'),import(U+'firebase-auth.js'),import(U+'firebase-firestore.js')]);
@@ -523,7 +524,7 @@ function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return v
   const mine=inP(perB).filter(v=>v.barbeiroId===b.id&&v.tipo!=='prazo'),st=stats(mine);
   const myV=mine.filter(v=>v.tipo==='vale'),myPz=S.vendas.filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),pgOf=id=>S.vendas.find(v=>v.prazoId===id),pzPend=myPz.filter(p=>!pgOf(p.id)),pzPer=inP(perB).filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),day=day0(Date.now());
   const waitMine=S.fila.filter(x=>x.status==='aguardando'&&(x.barbeiroId===b.id||x.barbeiroId==='any')).sort((a,c)=>a.chegada-c.chegada);
-  return `<div class="who-bar"><button class="avbtn" data-act="foto" aria-label="${fotoOf(b.id)?'Trocar':'Colocar'} minha foto">${av(b)}<span class="cam"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="fotoIn" accept="image/*" hidden data-b="${esc(b.id)}"><div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}${fotoOf(b.id)?` · <button class="lnk" data-act="fotodel" data-b="${esc(b.id)}">remover foto</button>`:' · toque no círculo para pôr sua foto'}</small></div><span class="sp"></span>
+  return `<div class="who-bar"><button class="avbtn" data-act="foto" aria-label="${fotoOf(b.id)?'Trocar':'Colocar'} minha foto">${av(b)}<span class="cam"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="fotoIn" accept="image/*" hidden data-b="${esc(b.id)}"><div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}· <button class="lnk" data-act="nome" data-b="${esc(b.id)}">alterar meu nome</button>${fotoOf(b.id)?` · <button class="lnk" data-act="fotodel" data-b="${esc(b.id)}">remover foto</button>`:' · toque no círculo para pôr sua foto'}</small></div><span class="sp"></span>
    <button class="btn ghost sm" data-act="stb" data-b="${b.id}">${on?'Fazer pausa':'Voltar a atender'}</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
   <div class="grid2 sec">
    <div class="card mychair">${f?`<span class="now">Na sua cadeira há ${mins(Date.now()-f.inicio)} min</span><div class="cn">${esc(f.nome)}</div><div class="cs">${esc(SV(f.servId)?.nome||'')} · ${brl(SV(f.servId)?.preco)}</div>
@@ -660,7 +661,7 @@ document.addEventListener('change',e=>{const g=e.target.closest('[data-gl]');if(
   const i=e.target.closest('[data-ed]');if(!i)return;const it=S.cfg[i.dataset.ed].find(x=>x.id===i.dataset.id);if(!it)return;const f=i.dataset.f;let v=i.value.trim();
   if(['preco','com','dur'].includes(f)){v=parseFloat(v.replace(/\./g,'').replace(',','.'));if(!isFinite(v)||v<0){toast('Valor inválido');render();return}v=f==='dur'?Math.round(v):r2(v)}
   if(f==='nome'&&!v){render();return}
-  it[f]=v;render();saveCfg('Salvo')});
+  it[f]=v;if(i.dataset.ed==='barbeiros'&&f==='nome'&&S.status[it.id]&&S.status[it.id].nome)BK.set('status/'+it.id,Object.assign(stData(it.id),{nome:v})).catch(errL);render();saveCfg('Salvo')});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-dt],[data-pb],[data-pd]');if(!t)return;if(t.dataset.dt)donoTab=t.dataset.dt;if(t.dataset.pb)perB=t.dataset.pb;if(t.dataset.pd){perD=t.dataset.pd;calSel=null}render()});
 
 /* ===== modais ===== */
@@ -737,6 +738,7 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
       S.cfg.autoAcc=Object.assign({},S.cfg.autoAcc,{[b.id]:true});if(slugId(b.nome)==='michael')S.cfg.acessosSeed2=true;S.cfg.preOff=Object.assign({},S.cfg.preOff);olds.forEach(o=>{if(PRE[o.id])S.cfg.preOff[o.id]=true});Object.keys(PRE).forEach(k=>{if(PRE[k].barb===slugId(b.nome))S.cfg.preOff[k]=true});
       await writeCfg();for(const o of olds)await BK.del('equipe/'+o.id);closeM();toast(`Novo login de ${b.nome}: ${showId(em)}`)})
      .catch(x=>{const c=x&&x.code||'';er.textContent=/email-already-in-use/.test(c)?'Esse login já existe no sistema. Escolha outro (ex.: acrescente um número).':/invalid-email/.test(c)?'Login inválido.':errMsg(x);t.disabled=false});return}
+  if(t.dataset.m==='nomeok'){const v=$('#nmIn').value.trim().replace(/\s+/g,' ');if(v.length<2){$('#nmErr').textContent='Digite pelo menos 2 letras.';return}t.disabled=true;run(BK.set('status/'+M.bid,Object.assign(stData(M.bid),{nome:v})).then(()=>closeM()),'Nome atualizado').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='cfok'){const fn=M.fn;closeM();fn&&fn();return}});
 
 
@@ -832,6 +834,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='recheck'){resolveRole();toast('Verificando…')}
   if(act==='claim'){a.disabled=true;run((async()=>{await BK.set('dono/info',{uid:user.uid});if(!S.cfg)await BK.set('config/geral',clean(DEFCFG))})(),'Pronto! Você é o dono.')}
   if(act==='stb'){const b=a.dataset.b;run(BK.set('status/'+b,Object.assign(stData(b),{on:!isOn(b)})))}
+  if(act==='nome'){const b=B(a.dataset.b);if(!b)return;M={k:'nome',bid:b.id};openM(`<h3>Meu nome</h3><p class="sub">É o nome que aparece para todos: nas cadeiras, na fila e para o dono.</p><label class="fld"><span>Nome</span><input class="in" id="nmIn" maxlength="24" value="${esc(b.nome)}"></label><div class="err" id="nmErr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="nomeok">Salvar nome</button></div>`)}
   if(act==='foto'){const i=$('#fotoIn');i&&i.click()}
   if(act==='fotodel'){const b=a.dataset.b;const d=stData(b);delete d.foto;run(BK.set('status/'+b,d),'Foto removida')}
   if(act==='call'){const bid=a.dataset.b,nx=nextFor(bid);if(!nx||chairOf(bid))return;run(BK.update('fila/'+nx.id,{status:'cortando',barbeiroId:bid,inicio:Date.now()}),'Chame: '+nx.nome)}
@@ -883,7 +886,7 @@ $('#hlogo').innerHTML=logo('h');clock();render();
   BK.listen('config/geral',d=>{S.cfg=d?fixCfg(d):null;checkMine();render()},errL);
   BK.listen('dono/info',d=>{S.dono=d;resolveRole()},errL);
   BK.listenCol('fila',[],a=>{S.fila=a;checkMine();render()},errL);
-  BK.listenCol('status',[],a=>{S.status=Object.fromEntries(a.map(x=>[x.id,x]));render()},errL);
+  BK.listenCol('status',[],a=>{S.status=Object.fromEntries(a.map(x=>[x.id,x]));applyBarbs();render()},errL);
   BK.onAuth(u=>{user=u;if(!u){BK.anon().catch(e=>console.error(e))}resolveRole()});
   render()})();
 }
