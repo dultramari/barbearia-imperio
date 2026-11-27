@@ -513,6 +513,7 @@ function stats(list){const o={cortes:0,vCortes:0,cCortes:0,prods:0,vProds:0,cPro
 /* ===== VIEW barbeiro ===== */
 function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return vLogin();if(needPw())return pwFirst();const b=B(role.barbeiroId),f=chairOf(b.id),on=isOn(b.id),nx=nextFor(b.id);
   const mine=inP(perB).filter(v=>v.barbeiroId===b.id&&v.tipo!=='prazo'),st=stats(mine);
+  const myV=mine.filter(v=>v.tipo==='vale'),myPz=S.vendas.filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),pgOf=id=>S.vendas.find(v=>v.prazoId===id),pzPend=myPz.filter(p=>!pgOf(p.id)),pzPer=inP(perB).filter(v=>v.tipo==='prazo'&&v.barbeiroId===b.id),day=day0(Date.now());
   const waitMine=S.fila.filter(x=>x.status==='aguardando'&&(x.barbeiroId===b.id||x.barbeiroId==='any')).sort((a,c)=>a.chegada-c.chegada);
   return `<div class="who-bar">${av(b)}<div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}</small></div><span class="sp"></span>
    <button class="btn ghost sm" data-act="stb" data-b="${b.id}">${on?'Fazer pausa':'Voltar a atender'}</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
@@ -531,7 +532,15 @@ function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return v
     <div class="card kpi"><span>Comissão de cortes</span><b>${brl(st.cCortes)}</b><small>${pct(S.cfg.comCorte)} sobre cada corte</small></div>
     <div class="card kpi"><span>Produtos vendidos</span><b>${st.prods}</b><small>${brl(st.vProds)} em produtos</small></div>
     <div class="card kpi"><span>Comissão de produtos</span><b>${brl(st.cProds)}</b><small>por produto vendido</small></div>
-    ${st.vales?`<div class="card kpi"><span>Vales recebidos</span><b>− ${brl(st.vales)}</b><small>adiantamentos</small></div>`:''}<div class="card kpi hl"><span>Total a receber</span><b>${brl(st.receber)}</b><small>${perName(perB).toLowerCase()}${st.vales?' · já descontados os vales':''}</small></div></div>
+    <div class="card kpi"><span>Vales recebidos</span><b>${st.vales?'− ':''}${brl(st.vales)}</b><small>${myV.length} adiantamento${myV.length===1?'':'s'}</small></div><div class="card kpi"><span>Corte a prazo</span><b>${brl(pzPer.reduce((a,p)=>a+p.valor,0))}</b><small>${pzPer.length} no período · ${pzPend.length} a receber</small></div><div class="card kpi hl"><span>Total a receber</span><b>${brl(st.receber)}</b><small>${perName(perB).toLowerCase()}${st.vales?' · já descontados os vales':''}</small></div></div>
+   <div class="boxes sec">
+    <div class="card box"><div class="bh"><div><h3>Vales</h3><div class="btot">adiantamentos no período<b>${brl(st.vales)}</b></div></div></div>
+     ${myV.length?myV.slice().reverse().map(v=>`<div class="li"><div><b>${esc(v.nome)}</b><small>${dmy(v.ts)} ${hhmm(v.ts)}</small></div><span class="v" style="color:var(--bad)">− ${brl(v.valor)}</span></div>`).join(''):'<div class="empty">Nenhum vale neste período.</div>'}
+     <p class="note" style="padding:10px 14px 14px;margin:0">Os vales já estão descontados do seu total a receber.</p></div>
+    <div class="card box"><div class="bh"><div><h3>Corte a prazo</h3><div class="btot">${pzPend.length} cliente${pzPend.length===1?'':'s'} ainda não pagou<b>${brl(pzPend.reduce((a,p)=>a+p.valor,0))}</b></div></div></div>
+     ${myPz.length?myPz.slice().reverse().slice(0,30).map(p=>{const pg=pgOf(p.id),late=!pg&&p.venc&&p.venc<day;return `<div class="li"><div><b>${esc(p.cliente||'')}</b><small>${esc(p.nome)} · feito ${dmy(p.ts)}${pg?` · pago ${dmy(pg.ts)}`:p.venc?` · <span class="${late?'late':''}">${late?'venceu':'vence'} ${dmy(p.venc)}</span>`:''}</small></div><span class="v">${brl(p.valor)}</span><span class="tag ${pg?'in':'prz'}">${pg?'Pago':'A receber'}</span></div>`}).join(''):'<div class="empty">Nenhum corte a prazo.</div>'}
+     <p class="note" style="padding:10px 14px 14px;margin:0">A comissão do corte a prazo entra no seu total quando o cliente paga.</p></div>
+   </div>
    <div class="card sec tw"><table><thead><tr><th>Quando</th><th>Item</th><th>Cliente</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead><tbody>
     ${mine.length?mine.slice().reverse().map(v=>`<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?'cut':v.tipo==='vale'?'vale':'prd'}">${v.tipo==='corte'?'Corte':v.tipo==='vale'?'Vale':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td class="n">${v.tipo==='vale'?'':brl(v.valor)}</td><td class="n">${v.tipo==='vale'?'− '+brl(v.valor):brl(v.comValor)}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">Nenhum atendimento neste período.</div></td></tr>`}</tbody></table></div></section>`}
 
