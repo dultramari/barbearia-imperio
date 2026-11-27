@@ -285,8 +285,8 @@ const run=(p,ok)=>Promise.resolve(p).then(()=>{ok&&toast(ok)}).catch(e=>{console
 const saveCfg=ok=>run(BK.set('config/geral',clean(S.cfg)),ok);
 const errL=e=>console.error(e);
 let unsP=[],unsV=null,unsE=null,vFrom=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-1,1).getTime()})();
-function subVendas(){unsV&&unsV();unsV=null;S.vendas=[];if(!role||!user)return;
-  const cb=a=>{S.vendas=a.sort((x,y)=>x.ts-y.ts);render()};
+function subVendas(){unsV&&unsV();unsV=null;S.vendas=[];S.vOk=false;if(!role||!user)return;
+  const cb=a=>{S.vendas=a.sort((x,y)=>x.ts-y.ts);S.vOk=true;render()};
   if(role.papel==='dono')unsV=BK.listenCol('vendas',[['ts','>=',vFrom]],cb,errL);
   else if(role.papel==='barbeiro')unsV=BK.listenCol('vendas',[['barbeiroId','==',role.barbeiroId]],cb,errL);
   else unsV=BK.listenCol('vendas',[['porUid','==',user.uid]],cb,errL)}
@@ -669,6 +669,13 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
     t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'corte',barbeiroId:p.barbeiroId,itemId:p.itemId,nome:p.nome,valor:p.valor,pct:cp,comValor:r2(p.valor*cp/100),forma:M.forma,cliente:p.cliente,qtd:1,prazoId:p.id,feitoEm:p.ts,...actor()}).then(()=>closeM()),'Recebido! Entrou no caixa.').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='cfok'){const fn=M.fn;closeM();fn&&fn();return}});
 
+
+/* ===== limpeza agendada (uma vez): apaga o que foi lançado em 27/11/2026, às 23:59 ===== */
+const LIMPEZA=window.__LIMPEZA__||{id:'2026-11-27',em:new Date(2026,10,27,23,59).getTime(),de:new Date(2026,10,27).getTime(),ate:new Date(2026,10,28).getTime()};let limpando=false;
+function checkLimpeza(){if(limpando||!role||role.papel!=='dono'||!S.cfg||!S.vOk||S.cfg.limpezaFeita===LIMPEZA.id||Date.now()<LIMPEZA.em)return;limpando=true;
+  const ops=S.fila.map(f=>({op:'del',path:'fila/'+f.id})).concat(S.vendas.filter(v=>v.ts>=LIMPEZA.de&&v.ts<LIMPEZA.ate).map(v=>({op:'del',path:'vendas/'+v.id})));
+  Promise.resolve(ops.length?BK.batch(ops):null).then(()=>{S.cfg.limpezaFeita=LIMPEZA.id;return BK.set('config/geral',clean(S.cfg))}).then(()=>toast('Limpeza do dia 27/11 concluída')).catch(e=>{console.error(e);limpando=false})}
+setInterval(checkLimpeza,30000);setTimeout(checkLimpeza,5000);
 
 /* ===== senha do dono ===== */
 function pwForm(first){return `<form id="pwf" data-first="${first?1:0}" novalidate style="display:grid;gap:4px">
