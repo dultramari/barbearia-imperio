@@ -259,8 +259,8 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     login:(e,p)=>AU.signInWithEmailAndPassword(auth,e,p),
     signupRaw:(e,p)=>AU.createUserWithEmailAndPassword(auth,e,p),
     signup:async(e,p)=>{const c=await AU.createUserWithEmailAndPassword(auth,e,p);try{localStorage.setItem('imp-pwok-'+c.user.uid,'1')}catch(_){}try{await AU.updateProfile(c.user,{displayName:'pw-ok'})}catch(_){}return c},
-    createUser:async(e,p)=>{const sec=A.getApps().find(x=>x.name==='sec')||A.initializeApp(FB,'sec');const sa=AU.getAuth(sec);
-      try{await AU.createUserWithEmailAndPassword(sa,e,p)}catch(x){if(!/email-already-in-use/.test(x.code||''))throw x}finally{try{await AU.signOut(sa)}catch(_){}}},
+    createUser:async(e,p,o={})=>{const sec=A.getApps().find(x=>x.name==='sec')||A.initializeApp(FB,'sec');const sa=AU.getAuth(sec);
+      try{const c=await AU.createUserWithEmailAndPassword(sa,e,p);if(o.final){try{await AU.updateProfile(c.user,{displayName:'pw-ok'})}catch(_){}}}catch(x){if(o.strict||!/email-already-in-use/.test(x.code||''))throw x}finally{try{await AU.signOut(sa)}catch(_){}}},
     reset:e=>AU.sendPasswordResetEmail(auth,e),
     logout:()=>AU.signOut(auth),
     reauth:pw=>AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,pw)),
@@ -299,7 +299,7 @@ async function resolveRole(){
   else if(S.dono===null){role=null;roleState='semdono'}
   else if(S.dono.uid===user.uid){role={papel:'dono',nome:'Dono'};roleState='ok'}
   else{let e=null;const mail=String(user.email||'').toLowerCase();try{e=await BK.get('equipe/'+mail)}catch(_){}
-    if(!e&&PRE[mail]&&S.cfg){const b=S.cfg.barbeiros.find(x=>slugId(x.nome)===PRE[mail].barb);if(b){const d={papel:'barbeiro',barbeiroId:b.id,nome:b.nome};try{await BK.set('equipe/'+mail,d);e=d}catch(x){console.error(x)}}}
+    if(!e&&PRE[mail]&&S.cfg&&!(S.cfg.preOff||{})[mail]){const b=S.cfg.barbeiros.find(x=>slugId(x.nome)===PRE[mail].barb);if(b){const d={papel:'barbeiro',barbeiroId:b.id,nome:b.nome};try{await BK.set('equipe/'+mail,d);e=d}catch(x){console.error(x)}}}
     if(e&&(e.papel==='barbeiro'||e.papel==='controle')){role={papel:e.papel,barbeiroId:e.barbeiroId||null,nome:e.nome||user.email};roleState='ok'}else{role=null;roleState='pendente'}}
   subVendas();unsE&&unsE();unsE=null;S.equipe=[];unsP.forEach(f=>f&&f());unsP=[];S.prazos=[];S.prazoPg=[];
   if(role&&role.papel==='dono'){unsP=[BK.listenCol('vendas',[['tipo','==','prazo']],a=>{S.prazos=a.sort((x,y)=>x.ts-y.ts);render()},errL),BK.listenCol('vendas',[['prazoId','>=','']],a=>{S.prazoPg=a;render()},errL)]}
@@ -328,7 +328,7 @@ async function seedMichael(){if(seeding2||!role||role.papel!=='dono'||!BK.create
     S.cfg.acessosSeed2=true;await BK.set('config/geral',clean(S.cfg));toast('Acesso do Michael criado')}catch(e){console.error(e);seeding2=false}}
 /* logins pré-cadastrados: entram com a senha inicial, sem o dono liberar, e trocam a senha no 1º acesso */
 const PRE={'michael@imperio.com':{barb:'michael',ini:'123321'}};
-function linkPre(){if(!role||role.papel!=='dono'||!S.cfg)return;Object.entries(PRE).forEach(([mail,p])=>{if(S.equipe.some(x=>x.id===mail))return;const bb=S.cfg.barbeiros.find(x=>slugId(x.nome)===p.barb);if(bb)BK.set('equipe/'+mail,{papel:'barbeiro',barbeiroId:bb.id,nome:bb.nome}).catch(errL)})}
+function linkPre(){if(!role||role.papel!=='dono'||!S.cfg)return;Object.entries(PRE).forEach(([mail,p])=>{if(S.equipe.some(x=>x.id===mail)||(S.cfg.preOff||{})[mail])return;const bb=S.cfg.barbeiros.find(x=>slugId(x.nome)===p.barb);if(bb)BK.set('equipe/'+mail,{papel:'barbeiro',barbeiroId:bb.id,nome:bb.nome}).catch(errL)})}
 const isStaff=()=>!!role;
 const IDDOM='@barbeariaimperio.app.br';
 const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
@@ -483,7 +483,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDef
   if(!raw.includes('@')&&!idOk(raw)){er.textContent='ID inválido: use de 3 a 20 letras minúsculas, números, ponto ou traço, sem espaço.';return}
   if(lmode==='signup'&&pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
   const em=toEmail(raw);const btn=e.target.querySelector('button');btn.disabled=true;
-  const pre=PRE[em];
+  const pre=S.cfg&&(S.cfg.preOff||{})[em]?null:PRE[em];
   (lmode==='signup'?BK.signup(em,pw):BK.login(em,pw).catch(x=>{if(pre&&pw===pre.ini&&/invalid|not-found|credential/.test(x&&x.code||''))return BK.signupRaw?BK.signupRaw(em,pw):BK.signup(em,pw);throw x})).then(()=>{lmode='login'}).catch(x=>{er.textContent=errMsg(x);btn.disabled=false})});
 
 /* ===== comissões ===== */
@@ -591,8 +591,8 @@ function dCat(){return `<section class="sec"><div class="sh"><h2>Serviços</h2><
   <div class="acts"><button class="btn ghost" data-act="additem" data-k="produtos">+ Novo produto</button></div></section>`}
 function dEquipe(){const acc=bid=>S.equipe.find(e=>e.papel==='barbeiro'&&e.barbeiroId===bid);
   return `<section class="sec"><div class="sh"><h2>Barbeiros</h2><small>Aparecem nas cadeiras e na fila</small></div>
-  <div class="card tw"><table><thead><tr><th>Nome</th><th>Acesso</th><th>Na equipe</th><th>Fila controlada</th></tr></thead><tbody>
-  ${S.cfg.barbeiros.map(b=>`<tr><td><div style="display:flex;gap:10px;align-items:center">${av(b)}<input class="in" data-ed="barbeiros" data-id="${b.id}" data-f="nome" value="${esc(b.nome)}" aria-label="Nome"></div></td><td>${acc(b.id)?esc(showId(acc(b.id).id)):'<span class="note">sem acesso</span>'}</td><td><button class="btn sm ${b.ativo?'':'ghost'}" data-act="tgl" data-id="${b.id}">${b.ativo?'Ativo':'Inativo'}</button></td><td><button class="btn sm ${b.controlado?'gold':'ghost'}" data-act="ctrltgl" data-id="${b.id}">${b.controlado?'Sim':'Não'}</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="card tw"><table><thead><tr><th>Nome</th><th>Acesso</th><th>Login e senha</th><th>Na equipe</th><th>Fila controlada</th><th></th></tr></thead><tbody>
+  ${S.cfg.barbeiros.map(b=>`<tr><td><div style="display:flex;gap:10px;align-items:center">${av(b)}<input class="in" data-ed="barbeiros" data-id="${b.id}" data-f="nome" value="${esc(b.nome)}" aria-label="Nome"></div></td><td>${acc(b.id)?esc(showId(acc(b.id).id)):'<span class="note">sem acesso</span>'}</td><td><button class="btn sm ghost" data-act="chlogin" data-id="${b.id}">Alterar</button></td><td><button class="btn sm ${b.ativo?'':'ghost'}" data-act="tgl" data-id="${b.id}">${b.ativo?'Ativo':'Inativo'}</button></td><td><button class="btn sm ${b.controlado?'gold':'ghost'}" data-act="ctrltgl" data-id="${b.id}">${b.controlado?'Sim':'Não'}</button></td><td><button class="x" data-act="delbarb" data-id="${b.id}" aria-label="Excluir ${esc(b.nome)}" title="Excluir barbeiro">✕</button></td></tr>`).join('')}</tbody></table></div>
   <div class="acts"><button class="btn ghost" data-act="addbarb">+ Novo barbeiro</button></div>
   <p class="note">Com “Fila controlada”, o barbeiro não chama nem finaliza sozinho: quem faz isso é o controle da fila, e tudo fica registrado no nome de quem controlou.</p></section>
   <section class="sec"><div class="sh"><h2>Acessos</h2><small>Quem pode entrar na área da equipe</small></div>
@@ -604,6 +604,12 @@ function dEquipe(){const acc=bid=>S.equipe.find(e=>e.papel==='barbeiro'&&e.barbe
     <button class="btn" data-act="addacc">Liberar</button></div></div>
   <div class="card tw sec"><table><thead><tr><th>ID</th><th>Função</th><th>Vínculo</th><th></th></tr></thead><tbody>
   ${S.equipe.length?S.equipe.map(e=>`<tr><td>${esc(showId(e.id))}</td><td>${e.papel==='barbeiro'?'<span class="tag cut">Barbeiro</span>':'<span class="tag prd">Controle da fila</span>'}</td><td>${e.papel==='barbeiro'?esc(B(e.barbeiroId)?.nome||'—'):esc(e.nome||'')}</td><td><button class="x" data-act="delacc" data-id="${esc(e.id)}" aria-label="Remover acesso">✕</button></td></tr>`).join(''):'<tr><td colspan="4"><div class="empty">Nenhum acesso liberado ainda.</div></td></tr>'}</tbody></table></div></section>`}
+function mLogin(bid){const b=B(bid);if(!b)return;const cur=S.equipe.find(e=>e.papel==='barbeiro'&&e.barbeiroId===bid);M={k:'login',bid,ask:true};
+  openM(`<h3>Login e senha de ${esc(b.nome)}</h3><p class="sub">${cur?`Login atual: <b>${esc(showId(cur.id))}</b>. Ele deixa de funcionar e o barbeiro passa a entrar com o novo.`:'Ele ainda não tem login.'}</p>
+  <label class="fld"><span>Novo login (e-mail ou ID)</span><input class="in" id="lgE" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: ${esc(slugId(b.nome))}@barbearia.com"></label>
+  <label class="fld"><span>Nova senha (mínimo 6 caracteres)</span><input class="in" id="lgP" type="text" autocomplete="off" placeholder="ex.: 123321"></label>
+  <button type="button" class="przck on" data-ask role="checkbox" aria-checked="true"><span class="bx">✓</span><span><b>Pedir para ele trocar a senha no 1º acesso</b><small>Desmarque para que esta senha já seja a definitiva</small></span></button>
+  <div class="err" id="lgErr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="loginok">Salvar login</button></div>`)}
 function dConfig(){const L=S.cfg.local;
   return `<section class="sec"><div class="sh"><h2>Check-in por localização</h2><small>O cliente só entra na fila perto da barbearia</small></div>
   <div class="card" style="padding:18px;display:grid;gap:14px">
@@ -659,6 +665,7 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
   if(t.dataset.m==='close'){closeM();return}
   if(t.dataset.js){M.serv=t.dataset.js;drawJoin();return}
   if(t.dataset.jb){M.barb=t.dataset.jb;drawJoin();return}
+  if(t.dataset.ask!=null){M.ask=!M.ask;t.classList.toggle('on',M.ask);t.setAttribute('aria-checked',M.ask);t.querySelector('.bx').textContent=M.ask?'✓':'';return}
   if(t.dataset.pz!=null){M.prazo=!M.prazo;drawFin();return}
   if(t.dataset.fm){M.forma=t.dataset.fm;if(M.k==='mov'||M.k==='vale'||M.k==='przpg'){mbox.querySelectorAll('[data-fm]').forEach(b=>b.classList.toggle('on',b.dataset.fm===M.forma))}else drawFin();return}
   if(t.dataset.q){const id=t.dataset.id;M.itens[id]=Math.max(0,(M.itens[id]||0)+(t.dataset.q==='+'?1:-1));if(!M.itens[id])delete M.itens[id];drawFin();return}
@@ -686,6 +693,15 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
     t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'prazo',barbeiroId:M.bid,itemId:s.id,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma:null,cliente:c,tel:$('#pt').value.trim(),venc,qtd:1,...actor()}).then(()=>closeM()),'Corte a prazo salvo').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='przpgok'){const p=S.prazos.find(x=>x.id===M.id);if(!p||pagoDe(p.id))return closeM();const cp=S.cfg.comCorte;
     t.disabled=true;run(BK.add('vendas',{ts:Date.now(),tipo:'corte',barbeiroId:p.barbeiroId,itemId:p.itemId,nome:p.nome,valor:p.valor,pct:cp,comValor:r2(p.valor*cp/100),forma:M.forma,cliente:p.cliente,qtd:1,prazoId:p.id,feitoEm:p.ts,...actor()}).then(()=>closeM()),'Recebido! Entrou no caixa.').finally(()=>{t.disabled=false});return}
+  if(t.dataset.m==='loginok'){const raw=$('#lgE').value.trim().toLowerCase(),pw=$('#lgP').value,er=$('#lgErr'),b=B(M.bid);
+    if(!raw.includes('@')&&!idOk(raw)){er.textContent='Login inválido: use um e-mail ou um ID de 3 a 20 letras minúsculas, números, ponto ou traço.';return}
+    if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+    const em=toEmail(raw);if(S.equipe.some(x=>x.id===em)){er.textContent='Esse login já está em uso na equipe. Escolha outro.';return}
+    t.disabled=true;er.textContent='';const olds=S.equipe.filter(x=>x.papel==='barbeiro'&&x.barbeiroId===b.id);
+    Promise.resolve(BK.createUser(em,pw,{strict:true,final:!M.ask})).then(async()=>{await BK.set('equipe/'+em,{papel:'barbeiro',barbeiroId:b.id,nome:b.nome});
+      S.cfg.autoAcc=Object.assign({},S.cfg.autoAcc,{[b.id]:true});if(slugId(b.nome)==='michael')S.cfg.acessosSeed2=true;S.cfg.preOff=Object.assign({},S.cfg.preOff);olds.forEach(o=>{if(PRE[o.id])S.cfg.preOff[o.id]=true});Object.keys(PRE).forEach(k=>{if(PRE[k].barb===slugId(b.nome))S.cfg.preOff[k]=true});
+      await BK.set('config/geral',clean(S.cfg));for(const o of olds)await BK.del('equipe/'+o.id);closeM();toast(`Novo login de ${b.nome}: ${showId(em)}`)})
+     .catch(x=>{const c=x&&x.code||'';er.textContent=/email-already-in-use/.test(c)?'Esse login já existe no sistema. Escolha outro (ex.: acrescente um número).':/invalid-email/.test(c)?'Login inválido.':errMsg(x);t.disabled=false});return}
   if(t.dataset.m==='cfok'){const fn=M.fn;closeM();fn&&fn();return}});
 
 
@@ -787,6 +803,11 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='rmq'){const f=S.fila.find(x=>x.id===a.dataset.id);if(f)confirmM('Tirar da fila?',`${esc(f.nome)} sai da fila.`,'Tirar da fila',()=>run(BK.del('fila/'+f.id)))}
   if(act==='mov')mMov(a.dataset.t);
   if(act==='vale')mVale(a.dataset.b);
+  if(act==='chlogin')mLogin(a.dataset.id);
+  if(act==='delbarb'){const b=B(a.dataset.id);if(!b)return;const accs=S.equipe.filter(x=>x.papel==='barbeiro'&&x.barbeiroId===b.id),fl=S.fila.filter(x=>x.barbeiroId===b.id);
+    confirmM(`Excluir ${esc(b.nome)}?`,`Ele sai das cadeiras, da fila e da equipe${accs.length?', e o login dele para de funcionar':''}. ${fl.length?`Os ${fl.length} cliente(s) na fila dele passam para "qualquer barbeiro". `:''}O histórico de cortes, vales e comissões continua no caixa.`,'Excluir barbeiro',()=>{
+      S.cfg.barbeiros=S.cfg.barbeiros.filter(x=>x.id!==b.id);S.cfg.autoAcc=Object.assign({},S.cfg.autoAcc,{[b.id]:true});S.cfg.preOff=Object.assign({},S.cfg.preOff);Object.keys(PRE).forEach(k=>{if(PRE[k].barb===slugId(b.nome))S.cfg.preOff[k]=true});if(slugId(b.nome)==='michael')S.cfg.acessosSeed2=true;if(dBarb===b.id)dBarb=null;
+      run((async()=>{await BK.set('config/geral',clean(S.cfg));const ops=accs.map(x=>({op:'del',path:'equipe/'+x.id})).concat(fl.map(x=>({op:'update',path:'fila/'+x.id,data:x.status==='cortando'?{status:'aguardando',barbeiroId:'any',inicio:null}:{barbeiroId:'any'}})));if(ops.length)await BK.batch(ops)})(),b.nome+' excluído');render()})}
   if(act==='pwskip'){S.cfg.donoSenhaOk=true;saveCfg();render();toast('Você pode trocar a senha quando quiser em Equipe e acesso.')}
   if(act==='prazo')mPrazo(a.dataset.b);
   if(act==='przpg')mPrzPg(a.dataset.id);
