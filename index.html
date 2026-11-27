@@ -517,7 +517,7 @@ function vCtrl(){if(!role||(role.papel!=='controle'&&role.papel!=='dono'))return
    ${meus.concat(mp).sort((a,b)=>b.ts-a.ts).map(v=>`<tr><td>${hhmm(v.ts)}</td><td>${esc(B(v.barbeiroId)?.nome||'—')}</td><td><span class="tag ${v.tipo==='corte'?'cut':'prd'}">${v.tipo==='corte'?'Corte':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td></tr>`).join('')||'<tr><td colspan="4"><div class="empty">Nada registrado ainda hoje.</div></td></tr>'}</tbody></table></div></section>`}
 
 /* ===== VIEW dono ===== */
-let donoOkAt=0;const DONO_IDLE=10*60e3;const donoOpen=()=>Date.now()-donoOkAt<DONO_IDLE;
+let donoOkAt=0;const donoOpen=()=>true; /* área do dono fica aberta até sair da conta */
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(view==='dono'&&donoOpen())donoOkAt=Date.now()},{passive:true}));
 setInterval(()=>{if(view==='dono'&&role&&role.papel==='dono'&&donoOkAt&&!donoOpen()){donoOkAt=0;render()}},15000);
 function vLock(){return `<div class="card login"><div class="lgf">${logo('full')}</div><h2>Área do dono protegida</h2><p>O caixa e os relatórios pedem a senha do dono sempre que o app é aberto e depois de 10 minutos sem uso.</p>
@@ -527,7 +527,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='dl')return;e.preventDef
   Promise.resolve(BK.reauth(pw)).then(()=>{donoOkAt=Date.now();render()}).catch(x=>{er.textContent=/invalid|wrong|credential/.test(x&&x.code||'')?'Senha incorreta.':errMsg(x);btn.disabled=false})});
 function vDono(){if(!role||role.papel!=='dono')return vLogin();if(!donoOpen())return vLock();
   const tabs=[['resumo','Resumo'],['caixa','Caixa'],['barbeiros','Barbeiros'],['catalogo','Serviços e produtos'],['equipe','Equipe e acesso'],['config','Check-in e QR Code']];
-  let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços</small></div><span class="sp"></span><button class="btn ghost sm" data-act="dlock">Travar</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
+  let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços · fica conectado até você sair</small></div><span class="sp"></span><button class="btn ghost sm" data-act="logout">Sair</button></div>
    <div class="seg subtabs">${tabs.map(([k,n])=>`<button data-dt="${k}" class="${k===donoTab?'on':''}">${n}</button>`).join('')}</div>`;
   h+=pwFirst();if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='barbeiros')h+=dBarbs();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe()+pwBox();if(donoTab==='config')h+=dConfig();return h}
 function dResumo(){const L=inP(perD),st=stats(L);
