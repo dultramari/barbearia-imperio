@@ -254,7 +254,7 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
   const app=A.initializeApp(FB),auth=AU.getAuth(app),db=F.getFirestore(app);
   const q=(col,w)=>w&&w.length?F.query(F.collection(db,col),...w.map(x=>F.where(...x))):F.collection(db,col);
   return {
-    onAuth:cb=>AU.onAuthStateChanged(auth,u=>cb(u?{uid:u.uid,email:u.email,anon:u.isAnonymous}:null)),
+    onAuth:cb=>AU.onAuthStateChanged(auth,u=>cb(u?{uid:u.uid,email:u.email,anon:u.isAnonymous,pwOk:u.displayName==='pw-ok'}:null)),
     anon:()=>AU.signInAnonymously(auth),
     login:(e,p)=>AU.signInWithEmailAndPassword(auth,e,p),
     signup:(e,p)=>AU.createUserWithEmailAndPassword(auth,e,p),
@@ -263,7 +263,7 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     reset:e=>AU.sendPasswordResetEmail(auth,e),
     logout:()=>AU.signOut(auth),
     reauth:pw=>AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,pw)),
-    changePw:async(cur,nova)=>{await AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,cur));await AU.updatePassword(auth.currentUser,nova)},
+    changePw:async(cur,nova)=>{await AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,cur));await AU.updatePassword(auth.currentUser,nova);try{await AU.updateProfile(auth.currentUser,{displayName:'pw-ok'})}catch(_){}},
     listen:(path,cb,err)=>F.onSnapshot(F.doc(db,path),x=>cb(x.exists()?x.data():null),err),
     listenCol:(col,w,cb,err)=>F.onSnapshot(q(col,w),x=>cb(x.docs.map(d=>({...d.data(),id:d.id}))),err),
     get:async path=>{const x=await F.getDoc(F.doc(db,path));return x.exists()?x.data():null},
@@ -474,7 +474,7 @@ function stats(list){const o={cortes:0,vCortes:0,cCortes:0,prods:0,vProds:0,cPro
   o.fat=o.vCortes+o.vProds+o.entr;o.com=o.cCortes+o.cProds;o.receber=o.com-o.vales;return o}
 
 /* ===== VIEW barbeiro ===== */
-function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return vLogin();const b=B(role.barbeiroId),f=chairOf(b.id),on=isOn(b.id),nx=nextFor(b.id);
+function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return vLogin();if(needPw())return pwFirst();const b=B(role.barbeiroId),f=chairOf(b.id),on=isOn(b.id),nx=nextFor(b.id);
   const mine=inP(perB).filter(v=>v.barbeiroId===b.id&&v.tipo!=='prazo'),st=stats(mine);
   const waitMine=S.fila.filter(x=>x.status==='aguardando'&&(x.barbeiroId===b.id||x.barbeiroId==='any')).sort((a,c)=>a.chegada-c.chegada);
   return `<div class="who-bar">${av(b)}<div><h1>${esc(b.nome)}</h1><small>${on?'Disponível para atender':'Em pausa, fora da fila'}</small></div><span class="sp"></span>
@@ -500,7 +500,7 @@ function vBarb(){if(!role||role.papel!=='barbeiro'||!B(role.barbeiroId))return v
 
 
 /* ===== VIEW controle da fila ===== */
-function vCtrl(){if(!role||(role.papel!=='controle'&&role.papel!=='dono'))return vLogin();const c={nome:role.papel==='dono'?'Controle da fila (dono)':role.nome},sm=sim();
+function vCtrl(){if(!role||(role.papel!=='controle'&&role.papel!=='dono'))return vLogin();if(role.papel==='controle'&&needPw())return pwFirst();const c={nome:role.papel==='dono'?'Controle da fila (dono)':role.nome},sm=sim();
   const hoje=inP('hoje'),meus=hoje.filter(v=>v.tipo==='corte'&&v.porUid===user.uid),mp=hoje.filter(v=>v.tipo==='produto'&&v.porUid===user.uid);
   const wait=S.fila.filter(f=>f.status==='aguardando').sort((a,b)=>a.chegada-b.chegada);
   const bs=active().slice().sort((a,b)=>(b.controlado?1:0)-(a.controlado?1:0));
@@ -677,12 +677,14 @@ function pwForm(first){return `<form id="pwf" data-first="${first?1:0}" novalida
   <label class="fld"><span>Repita a nova senha</span><input class="in" id="pw2" type="password" autocomplete="new-password"></label>
   <div class="err" id="pwerr" aria-live="polite"></div>
   <div class="acts" style="margin-top:4px"><button class="btn gold" type="submit">Salvar nova senha</button>${first?'<button class="btn ghost" type="button" data-act="pwskip">Agora não</button>':''}</div></form>`}
-function pwFirst(){if(!S.cfg||S.cfg.donoSenhaOk)return '';return `<div class="card sec" style="border:2px solid var(--gold);padding:18px"><h2 style="font-size:20px;color:var(--navy);margin:0">Crie a sua senha</h2>
-  <p class="note" style="margin:6px 0 10px">Primeiro acesso: troque a senha que veio de fábrica por uma só sua. Ela passa a ser a senha padrão para entrar e desbloquear a área do dono. Este aviso não aparece de novo.</p>${pwForm(true)}</div>`}
+const PWK=()=>'imp-pwok-'+(user&&user.uid);const lsGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}};const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
+function needPw(){if(!role||!user)return false;if(role.papel==='dono')return !!S.cfg&&!S.cfg.donoSenhaOk;return !user.pwOk&&!lsGet(PWK())}
+function pwFirst(){if(!needPw())return '';const dono=role.papel==='dono';return `<div class="card sec" style="border:2px solid var(--gold);padding:18px"><h2 style="font-size:20px;color:var(--navy);margin:0">Crie a sua senha</h2>
+  <p class="note" style="margin:6px 0 10px">Primeiro acesso: troque a senha que você recebeu por uma só sua. Ela passa a ser a sua senha para entrar no app. Este aviso não aparece de novo.</p>${pwForm(dono)}${dono?'':'<p class="note" style="margin:12px 0 0">Não é você? <button class="btn ghost sm" data-act="logout">Sair desta conta</button></p>'}</div>`}
 function pwBox(){return `<div class="card sec" style="padding:18px"><h2 style="font-size:18px;color:var(--navy);margin:0">Alterar senha do dono</h2><p class="note" style="margin:6px 0 10px">A nova senha vale para entrar no app e desbloquear a área do dono.</p>${pwForm(false)}</div>`}
 document.addEventListener('submit',e=>{if(e.target.id!=='pwf')return;e.preventDefault();const f=e.target,er=$('#pwerr'),a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value,btn=f.querySelector('button[type=submit]');
   if(!a){er.textContent='Digite a senha atual.';return}if(b.length<6){er.textContent='A nova senha precisa ter pelo menos 6 caracteres.';return}if(b!==c){er.textContent='As duas senhas novas não são iguais.';return}if(a===b){er.textContent='A nova senha precisa ser diferente da atual.';return}
-  btn.disabled=true;Promise.resolve(BK.changePw(a,b)).then(()=>{donoOkAt=Date.now();if(!S.cfg.donoSenhaOk){S.cfg.donoSenhaOk=true;saveCfg()}f.reset();toast('Senha alterada. Use a nova senha a partir de agora.');render()})
+  btn.disabled=true;Promise.resolve(BK.changePw(a,b)).then(()=>{donoOkAt=Date.now();if(role.papel==='dono'){if(!S.cfg.donoSenhaOk){S.cfg.donoSenhaOk=true;saveCfg()}}else{user.pwOk=true;lsSet(PWK(),'1')}f.reset();toast('Senha alterada. Use a nova senha a partir de agora.');render()})
    .catch(x=>{const c=x&&x.code||'';er.textContent=/invalid|wrong|credential/.test(c)?'Senha atual incorreta.':/weak-password/.test(c)?'Senha fraca: use pelo menos 6 caracteres.':errMsg(x);btn.disabled=false})});
 
 /* ===== Barbeiros: fluxo, vales e corte a prazo ===== */
@@ -702,7 +704,7 @@ function dBarbs(){const bs=S.cfg.barbeiros;if(!bs.length)return '<div class="car
    <div class="card kpi hl"><span>A receber</span><b>${brl(st.receber)}</b><small>comissão − vales</small></div></div>
   <div class="boxes sec">
    <div class="card box"><div class="bh"><div><h3>Vales</h3><div class="btot">adiantamentos no período<b>${brl(st.vales)}</b></div></div><button class="btn gold" data-act="vale" data-b="${b.id}">+ Lançar vale</button></div>
-    ${vales.length?vales.slice().reverse().map(v=>`<div class="li"><div><b>${esc(v.nome)}</b><small>${dmy(v.ts)} ${hhmm(v.ts)} · ${esc(({pix:'Pix',dinheiro:'Dinheiro',debito:'Débito',credito:'Crédito'})[v.forma]||'—')}</small></div><span class="v" style="color:var(--bad)">− ${brl(v.valor)}</span><button class="btn ghost sm" data-act="delv" data-id="${v.id}" aria-label="Apagar vale">✕</button></div>`).join(''):'<div class="empty">Nenhum vale neste período.</div>'}
+    ${vales.length?vales.slice().reverse().map(v=>`<div class="li"><div><b>${esc(v.nome)}</b><small>${dmy(v.ts)} ${hhmm(v.ts)}</small></div><span class="v" style="color:var(--bad)">− ${brl(v.valor)}</span><button class="btn ghost sm" data-act="delv" data-id="${v.id}" aria-label="Apagar vale">✕</button></div>`).join(''):'<div class="empty">Nenhum vale neste período.</div>'}
     <p class="note" style="padding:10px 14px 14px;margin:0">O vale sai do caixa e é descontado da comissão do ${esc(b.nome)}.</p></div>
    <div class="card box"><div class="bh"><div><h3>Corte a prazo</h3><div class="btot">${pend.length} a receber<b>${brl(pendT)}</b></div></div><button class="btn gold" data-act="prazo" data-b="${b.id}">+ Corte a prazo</button></div>
     ${pend.length?pend.map(p=>{const late=p.venc&&p.venc<today;return `<div class="li"><div><b>${esc(p.cliente)}</b><small>${esc(p.nome)} · feito ${dmy(p.ts)}${p.venc?` · <span class="${late?'late':''}">${late?'venceu':'vence'} ${dmy(p.venc)}</span>`:''}${p.tel?` · ${esc(p.tel)}`:''}</small></div><span class="v">${brl(p.valor)}</span><button class="btn sm" data-act="przpg" data-id="${p.id}">Recebi</button><button class="btn ghost sm" data-act="przdel" data-id="${p.id}" aria-label="Apagar">✕</button></div>`}).join(''):'<div class="empty">Nenhum corte a prazo pendente.</div>'}
@@ -713,10 +715,9 @@ function dBarbs(){const bs=S.cfg.barbeiros;if(!bs.length)return '<div class="car
    ${fluxo.length?fluxo.slice().reverse().map(v=>{const vl=v.tipo==='vale';return `<tr><td>${dmy(v.ts)} ${hhmm(v.ts)}</td><td><span class="tag ${v.tipo==='corte'?(v.prazoId?'prz':'cut'):vl?'vale':'prd'}">${v.prazoId?'A prazo pago':v.tipo==='corte'?'Corte':vl?'Vale':'Produto'}</span> ${esc(v.nome)}${v.qtd>1?' ×'+v.qtd:''}</td><td>${esc(v.cliente||'—')}</td><td>${v.forma?`<span class="tag fm-${esc(v.forma)}">${esc(FMN[v.forma]||v.forma)}</span>`:'—'}</td><td class="n">${vl?'':brl(v.valor)}</td><td class="n" style="${vl?'color:var(--bad)':''}">${vl?'− '+brl(v.valor):brl(v.comValor)}</td></tr>`}).join(''):'<tr><td colspan="6"><div class="empty">Nada lançado neste período.</div></td></tr>'}</tbody>
    <tfoot><tr><td colspan="5">A receber (comissão − vales)</td><td class="n">${brl(st.receber)}</td></tr></tfoot></table></div></section>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-db]');if(!t)return;dBarb=t.dataset.db;showPg=false;render()});
-function mVale(bid){M={k:'vale',bid,forma:'dinheiro'};const b=B(bid);openM(`<h3>Vale para ${esc(b.nome)}</h3><p class="sub">Adiantamento: sai do caixa e é descontado da comissão.</p>
+function mVale(bid){M={k:'vale',bid,forma:null};const b=B(bid);openM(`<h3>Vale para ${esc(b.nome)}</h3><p class="sub">Adiantamento: sai do caixa e é descontado da comissão.</p>
   <label class="fld"><span>Valor (R$)</span><input class="in" id="mv" inputmode="decimal" placeholder="0,00"></label>
   <label class="fld"><span>Observação (opcional)</span><input class="in" id="md" maxlength="60" placeholder="Ex.: adiantamento da semana"></label>
-  <div class="fld"><span>Saiu do caixa em</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>
   <div class="err" id="merr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="valeok">Lançar vale</button></div>`)}
 function mPrazo(bid){M={k:'prazo',bid};const b=B(bid),sv=S.cfg.servicos;openM(`<h3>Corte a prazo · ${esc(b.nome)}</h3><p class="sub">O cliente cortou agora e paga depois.</p>
   <label class="fld"><span>Nome do cliente</span><input class="in" id="pc" maxlength="40" placeholder="Ex.: João da padaria"></label>
@@ -784,7 +785,7 @@ function render(){nav();const a=$('#app');
   if(view==='equipe'){a.innerHTML=vLogin();return}
   if(!S.cfg){a.innerHTML=`<div class="card login"><div class="lgf">${logo('full')}</div><h2>Em configuração</h2><p>A fila online da Barbearia Império abre em breve.</p></div>`;return}
   const keep={},act=document.activeElement&&document.activeElement.id;a.querySelectorAll('#pwf input').forEach(i=>keep[i.id]=i.value);const kerr=$('#pwerr')&&$('#pwerr').textContent;
-  a.innerHTML=view==='fila'?vFila():view==='produtos'?vProd():view==='barbeiro'?vBarb():view==='controle'?vCtrl():vDono();
+  a.innerHTML=(role&&role.papel!=='dono'&&needPw())?pwFirst():view==='fila'?vFila():view==='produtos'?vProd():view==='barbeiro'?vBarb():view==='controle'?vCtrl():vDono();
   Object.entries(keep).forEach(([k,v])=>{const i=document.getElementById(k);if(i)i.value=v});if(kerr&&$('#pwerr'))$('#pwerr').textContent=kerr;if(act&&keep[act]!=null){const i=document.getElementById(act);i&&i.focus()}
   drawQR();
   if(wantJoin&&S.cfg&&user&&view==='fila'){wantJoin=false;if(!myEntry()&&!mod.classList.contains('on'))mJoin(false)}}
