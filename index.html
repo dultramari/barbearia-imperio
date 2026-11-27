@@ -606,7 +606,7 @@ const mod=$('#mod'),mbox=$('#mbox');let M={};
 function openM(h){mbox.innerHTML=h;mod.classList.add('on');setTimeout(()=>{const f=mbox.querySelector('input,button.opt,.btn');f&&f.focus()},50)}
 function closeM(){mod.classList.remove('on');M={}}
 mod.addEventListener('click',e=>{if(e.target===mod)closeM()});addEventListener('keydown',e=>{if(e.key==='Escape'&&mod.classList.contains('on'))closeM()});
-const FORMAS=[['pix','Pix'],['dinheiro','Dinheiro'],['debito','Débito'],['credito','Crédito']];
+const FORMAS=[['credito','Crédito'],['debito','Débito'],['dinheiro','Dinheiro'],['pix','Pix']];
 function mJoin(walk,bid){M={k:walk?'walk':'join',serv:S.cfg.servicos[0]?.id,barb:walk?bid:'any',nome:''};drawJoin()}
 function drawJoin(){const sm=sim();openM(`<h3>${M.k==='walk'?'Atender sem fila':'Entrar na fila'}</h3><p class="sub">${M.k==='walk'?'O cliente vai direto para a cadeira de '+esc(B(M.barb)?.nome||'')+'.':'Seu nome aparece na tela e você acompanha a sua vez.'}</p>
   <label class="fld"><span>Nome</span><input class="in" id="jn" maxlength="40" autocomplete="off" placeholder="Seu nome" value="${esc(M.nome)}"></label>
@@ -614,8 +614,8 @@ function drawJoin(){const sm=sim();openM(`<h3>${M.k==='walk'?'Atender sem fila':
   ${M.k==='join'?`<div class="fld"><span>Barbeiro</span><div class="opts"><button class="opt ${M.barb==='any'?'on':''}" data-jb="any"><b>Qualquer barbeiro</b><small>o primeiro que ficar livre</small></button>${active().map(b=>`<button class="opt ${M.barb===b.id?'on':''}" data-jb="${b.id}" ${isOn(b.id)?'':'disabled'}><b>${esc(b.nome)}</b><small>${isOn(b.id)?(chairOf(b.id)?'cortando agora':'livre'):'ausente'}</small></button>`).join('')}</div></div>`:''}
   <div class="err" id="jerr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="joinok">${M.k==='walk'?'Começar atendimento':'Confirmar'}</button></div>`)}
 mbox.addEventListener('input',e=>{if(e.target.id==='jn')M.nome=e.target.value});
-function mFin(fid){const f=S.fila.find(x=>x.id===fid);if(!f)return;M={k:'fin',fid,forma:'pix',itens:{}};drawFin()}
-function mSell(bid){M={k:'sell',bid,forma:'pix',itens:{},cliente:''};drawFin()}
+function mFin(fid){const f=S.fila.find(x=>x.id===fid);if(!f)return;M={k:'fin',fid,forma:null,itens:{}};drawFin()}
+function mSell(bid){M={k:'sell',bid,forma:null,itens:{},cliente:''};drawFin()}
 function drawFin(){const f=M.k==='fin'?S.fila.find(x=>x.id===M.fid):null,s=f?SV(f.servId):null;
   const pv=Object.entries(M.itens).reduce((a,[id,q])=>a+(PR(id)?.preco||0)*q,0),tot=(s?s.preco:0)+pv;
   openM(`<h3>${f?'Finalizar atendimento':'Vender produto'}</h3><p class="sub">${f?esc(f.nome)+' · '+esc(s?.nome||''):'Venda avulsa no nome de '+esc(B(M.bid)?.nome||'')+'.'}</p>
@@ -624,7 +624,7 @@ function drawFin(){const f=M.k==='fin'?S.fila.find(x=>x.id===M.fid):null,s=f?SV(
   ${f?`<button type="button" class="przck ${M.prazo?'on':''}" data-pz role="checkbox" aria-checked="${!!M.prazo}"><span class="bx">${M.prazo?'✓':''}</span><span><b>Corte a prazo</b><small>O cliente paga o corte depois</small></span></button>
   ${M.prazo?`<div class="przf"><label class="fld"><span>Telefone do cliente (opcional)</span><input class="in" id="ft" inputmode="tel" maxlength="20" value="${esc(M.tel||'')}" placeholder="(11) 90000-0000"></label>
    <label class="fld"><span>Combinou de pagar em (opcional)</span><input class="in" id="fv" type="date" value="${esc(M.venc||'')}"></label></div>`:''}`:''}
-  ${M.prazo&&!pv?'':`<div class="fld"><span>${M.prazo?'Pagamento dos produtos':'Pagamento'}</span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>`}
+  ${M.prazo&&!pv?'':`<div class="fld"><span>${M.prazo?'Forma de pagamento dos produtos':'Forma de pagamento'} <b style="color:var(--bad)">*</b></span><div class="opts">${FORMAS.map(([k,n])=>`<button class="opt ${M.forma===k?'on':''}" data-fm="${k}"><b>${n}</b></button>`).join('')}</div></div>`}
   ${M.prazo?`<div class="tot"><span>Fica a prazo</span><span>${brl(s?.preco)}</span></div>${pv?`<div class="tot" style="margin-top:4px"><span>Paga agora</span><span>${brl(pv)}</span></div>`:''}`:`<div class="tot"><span>Total</span><span>${brl(tot)}</span></div>`}
   <div class="err" id="ferr"></div><div class="mf"><button class="btn ghost" data-m="close">Cancelar</button><button class="btn gold" data-m="finok" ${!f&&!pv?'disabled':''}>${M.prazo?'Registrar a prazo':'Registrar '+brl(tot)}</button></div>`)}
 mbox.addEventListener('input',e=>{if(e.target.id==='sc')M.cliente=e.target.value;if(e.target.id==='ft')M.tel=e.target.value;if(e.target.id==='fv')M.venc=e.target.value});
@@ -655,7 +655,7 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
     if(f&&M.prazo){const s=SV(f.servId)||{nome:'Serviço',preco:0},cp=S.cfg.comCorte;ops.push({op:'add',col:'vendas',data:{ts,tipo:'prazo',barbeiroId:bid,itemId:f.servId,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma:null,cliente:cli,tel:(M.tel||'').trim(),venc:M.venc?new Date(M.venc+'T12:00:00').getTime():null,qtd:1,...ac}});ops.push({op:'del',path:'fila/'+f.id})}
     else if(f){const s=SV(f.servId)||{nome:'Serviço',preco:0},cp=S.cfg.comCorte;ops.push({op:'add',col:'vendas',data:{ts,tipo:'corte',barbeiroId:bid,itemId:f.servId,nome:s.nome,valor:s.preco,pct:cp,comValor:r2(s.preco*cp/100),forma,cliente:cli,qtd:1,espera:mins((f.inicio||ts)-f.chegada),...ac}});ops.push({op:'del',path:'fila/'+f.id})}
     Object.entries(M.itens).forEach(([id,q])=>{const p=PR(id);if(!p)return;ops.push({op:'add',col:'vendas',data:{ts,tipo:'produto',barbeiroId:bid,itemId:id,nome:p.nome,valor:r2(p.preco*q),pct:p.com,comValor:r2(p.preco*q*p.com/100),forma,cliente:cli,qtd:q,...ac}})});
-    if(!ops.length)return;t.disabled=true;run(BK.batch(ops).then(()=>closeM()),f?(M.prazo?'Corte a prazo registrado':'Atendimento registrado'):'Venda registrada').finally(()=>{t.disabled=false});return}
+    if(!ops.length)return;const precisa=!(M.prazo&&!Object.keys(M.itens).length);if(precisa&&!M.forma){$('#ferr').textContent='Escolha a forma de pagamento: Crédito, Débito, Dinheiro ou Pix.';const o=mbox.querySelector('.opts');o&&o.scrollIntoView({block:'center',behavior:'smooth'});return}t.disabled=true;run(BK.batch(ops).then(()=>closeM()),f?(M.prazo?'Corte a prazo registrado':'Atendimento registrado'):'Venda registrada').finally(()=>{t.disabled=false});return}
   if(t.dataset.m==='movok'){const d=$('#md').value.trim(),v=parseFloat($('#mv').value.replace(/\./g,'').replace(',','.'));if(!d||!(v>0)){$('#merr').textContent='Preencha descrição e valor.';return}
     run(BK.add('vendas',{ts:Date.now(),tipo:M.t,nome:d,valor:r2(v),comValor:0,forma:M.forma,qtd:1,barbeiroId:null,...actor()}).then(()=>closeM()),'Lançamento salvo');return}
   if(t.dataset.m==='valeok'){const v=parseFloat($('#mv').value.replace(/\./g,'').replace(',','.')),d=$('#md').value.trim();if(!(v>0)){$('#merr').textContent='Digite o valor do vale.';return}
