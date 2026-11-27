@@ -262,6 +262,7 @@ async function firebaseBK(){const U='https://www.gstatic.com/firebasejs/10.12.2/
     reset:e=>AU.sendPasswordResetEmail(auth,e),
     logout:()=>AU.signOut(auth),
     reauth:pw=>AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,pw)),
+    changePw:async(cur,nova)=>{await AU.reauthenticateWithCredential(auth.currentUser,AU.EmailAuthProvider.credential(auth.currentUser.email,cur));await AU.updatePassword(auth.currentUser,nova)},
     listen:(path,cb,err)=>F.onSnapshot(F.doc(db,path),x=>cb(x.exists()?x.data():null),err),
     listenCol:(col,w,cb,err)=>F.onSnapshot(q(col,w),x=>cb(x.docs.map(d=>({...d.data(),id:d.id}))),err),
     get:async path=>{const x=await F.getDoc(F.doc(db,path));return x.exists()?x.data():null},
@@ -528,7 +529,7 @@ function vDono(){if(!role||role.papel!=='dono')return vLogin();if(!donoOpen())re
   const tabs=[['resumo','Resumo'],['caixa','Caixa'],['barbeiros','Barbeiros'],['catalogo','Serviços e produtos'],['equipe','Equipe e acesso'],['config','Check-in e QR Code']];
   let h=`<div class="who-bar"><span class="av" style="background:var(--gold)">${ICO.dono.replace('<svg','<svg width="22" height="22"')}</span><div><h1>Área do dono</h1><small>Caixa, relatórios e preços</small></div><span class="sp"></span><button class="btn ghost sm" data-act="dlock">Travar</button><button class="btn ghost sm" data-act="logout">Sair</button></div>
    <div class="seg subtabs">${tabs.map(([k,n])=>`<button data-dt="${k}" class="${k===donoTab?'on':''}">${n}</button>`).join('')}</div>`;
-  if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='barbeiros')h+=dBarbs();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe();if(donoTab==='config')h+=dConfig();return h}
+  h+=pwFirst();if(donoTab==='resumo')h+=dResumo();if(donoTab==='caixa')h+=dCaixa();if(donoTab==='barbeiros')h+=dBarbs();if(donoTab==='catalogo')h+=dCat();if(donoTab==='equipe')h+=dEquipe()+pwBox();if(donoTab==='config')h+=dConfig();return h}
 function dResumo(){const L=inP(perD),st=stats(L);
   const per=S.cfg.barbeiros.map(b=>({b,s:stats(L.filter(v=>v.barbeiroId===b.id))}));
   const pm={};L.filter(v=>v.tipo==='produto').forEach(v=>{pm[v.nome]=pm[v.nome]||{q:0,v:0,c:0};pm[v.nome].q+=v.qtd;pm[v.nome].v+=v.valor;pm[v.nome].c+=v.comValor});
@@ -668,6 +669,21 @@ mbox.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
   if(t.dataset.m==='cfok'){const fn=M.fn;closeM();fn&&fn();return}});
 
 
+/* ===== senha do dono ===== */
+function pwForm(first){return `<form id="pwf" data-first="${first?1:0}" novalidate style="display:grid;gap:4px">
+  <label class="fld"><span>Senha atual</span><input class="in" id="pw0" type="password" autocomplete="current-password"></label>
+  <label class="fld"><span>Nova senha (mínimo 6 caracteres)</span><input class="in" id="pw1" type="password" autocomplete="new-password"></label>
+  <label class="fld"><span>Repita a nova senha</span><input class="in" id="pw2" type="password" autocomplete="new-password"></label>
+  <div class="err" id="pwerr" aria-live="polite"></div>
+  <div class="acts" style="margin-top:4px"><button class="btn gold" type="submit">Salvar nova senha</button>${first?'<button class="btn ghost" type="button" data-act="pwskip">Agora não</button>':''}</div></form>`}
+function pwFirst(){if(!S.cfg||S.cfg.donoSenhaOk)return '';return `<div class="card sec" style="border:2px solid var(--gold);padding:18px"><h2 style="font-size:20px;color:var(--navy);margin:0">Crie a sua senha</h2>
+  <p class="note" style="margin:6px 0 10px">Primeiro acesso: troque a senha que veio de fábrica por uma só sua. Ela passa a ser a senha padrão para entrar e desbloquear a área do dono. Este aviso não aparece de novo.</p>${pwForm(true)}</div>`}
+function pwBox(){return `<div class="card sec" style="padding:18px"><h2 style="font-size:18px;color:var(--navy);margin:0">Alterar senha do dono</h2><p class="note" style="margin:6px 0 10px">A nova senha vale para entrar no app e desbloquear a área do dono.</p>${pwForm(false)}</div>`}
+document.addEventListener('submit',e=>{if(e.target.id!=='pwf')return;e.preventDefault();const f=e.target,er=$('#pwerr'),a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value,btn=f.querySelector('button[type=submit]');
+  if(!a){er.textContent='Digite a senha atual.';return}if(b.length<6){er.textContent='A nova senha precisa ter pelo menos 6 caracteres.';return}if(b!==c){er.textContent='As duas senhas novas não são iguais.';return}if(a===b){er.textContent='A nova senha precisa ser diferente da atual.';return}
+  btn.disabled=true;Promise.resolve(BK.changePw(a,b)).then(()=>{donoOkAt=Date.now();if(!S.cfg.donoSenhaOk){S.cfg.donoSenhaOk=true;saveCfg()}f.reset();toast('Senha alterada. Use a nova senha a partir de agora.');render()})
+   .catch(x=>{const c=x&&x.code||'';er.textContent=/invalid|wrong|credential/.test(c)?'Senha atual incorreta.':/weak-password/.test(c)?'Senha fraca: use pelo menos 6 caracteres.':errMsg(x);btn.disabled=false})});
+
 /* ===== Barbeiros: fluxo, vales e corte a prazo ===== */
 const pagoDe=id=>S.prazoPg.find(v=>v.prazoId===id);
 function dBarbs(){const bs=S.cfg.barbeiros;if(!bs.length)return '<div class="card sec"><div class="empty">Cadastre barbeiros em Equipe e acesso.</div></div>';
@@ -741,6 +757,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(act==='rmq'){const f=S.fila.find(x=>x.id===a.dataset.id);if(f)confirmM('Tirar da fila?',`${esc(f.nome)} sai da fila.`,'Tirar da fila',()=>run(BK.del('fila/'+f.id)))}
   if(act==='mov')mMov(a.dataset.t);
   if(act==='vale')mVale(a.dataset.b);
+  if(act==='pwskip'){S.cfg.donoSenhaOk=true;saveCfg();render();toast('Você pode trocar a senha quando quiser em Equipe e acesso.')}
   if(act==='prazo')mPrazo(a.dataset.b);
   if(act==='przpg')mPrzPg(a.dataset.id);
   if(act==='przshow'){showPg=!showPg;render()}
@@ -764,7 +781,9 @@ function render(){nav();const a=$('#app');
   if(!BK){a.innerHTML='<div class="empty">Carregando…</div>';return}
   if(view==='equipe'){a.innerHTML=vLogin();return}
   if(!S.cfg){a.innerHTML=`<div class="card login"><div class="lgf">${logo('full')}</div><h2>Em configuração</h2><p>A fila online da Barbearia Império abre em breve.</p></div>`;return}
+  const keep={},act=document.activeElement&&document.activeElement.id;a.querySelectorAll('#pwf input').forEach(i=>keep[i.id]=i.value);const kerr=$('#pwerr')&&$('#pwerr').textContent;
   a.innerHTML=view==='fila'?vFila():view==='produtos'?vProd():view==='barbeiro'?vBarb():view==='controle'?vCtrl():vDono();
+  Object.entries(keep).forEach(([k,v])=>{const i=document.getElementById(k);if(i)i.value=v});if(kerr&&$('#pwerr'))$('#pwerr').textContent=kerr;if(act&&keep[act]!=null){const i=document.getElementById(act);i&&i.focus()}
   drawQR();
   if(wantJoin&&S.cfg&&user&&view==='fila'){wantJoin=false;if(!myEntry()&&!mod.classList.contains('on'))mJoin(false)}}
 function clock(){$('#clk').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
