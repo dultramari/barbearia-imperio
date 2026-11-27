@@ -301,7 +301,7 @@ async function resolveRole(){
     if(e&&(e.papel==='barbeiro'||e.papel==='controle')){role={papel:e.papel,barbeiroId:e.barbeiroId||null,nome:e.nome||user.email};roleState='ok'}else{role=null;roleState='pendente'}}
   subVendas();unsE&&unsE();unsE=null;S.equipe=[];unsP.forEach(f=>f&&f());unsP=[];S.prazos=[];S.prazoPg=[];
   if(role&&role.papel==='dono'){unsP=[BK.listenCol('vendas',[['tipo','==','prazo']],a=>{S.prazos=a.sort((x,y)=>x.ts-y.ts);render()},errL),BK.listenCol('vendas',[['prazoId','>=','']],a=>{S.prazoPg=a;render()},errL)]}
-  if(role&&role.papel==='dono')unsE=BK.listenCol('equipe',[],a=>{S.equipe=a;render();seedAcessos();autoBarbs()},errL);
+  if(role&&role.papel==='dono')unsE=BK.listenCol('equipe',[],a=>{S.equipe=a;render();seedAcessos();autoBarbs();seedMichael()},errL);
   if(role&&!canView(view))view=homeView();
   if(role&&view==='equipe')view=homeView();
   render()}
@@ -318,6 +318,12 @@ async function autoBarbs(){if(autoing||!role||role.papel!=='dono'||!S.cfg)return
   const falta=S.cfg.barbeiros.filter(b=>!done[b.id]&&slugId(b.nome).length>=2&&b.nome!=='Novo barbeiro');if(!falta.length)return;autoing=true;
   try{for(const b of falta){const em=slugId(b.nome)+IDDOM;if(!S.equipe.some(x=>x.id===em||(x.papel==='barbeiro'&&x.barbeiroId===b.id)))await BK.set('equipe/'+em,{papel:'barbeiro',barbeiroId:b.id,nome:b.nome});done[b.id]=true}
     S.cfg.autoAcc=done;await BK.set('config/geral',clean(S.cfg))}catch(e){console.error(e)}autoing=false}
+/* acesso do Michael (barbeiro) com senha inicial; ele troca no primeiro acesso */
+let seeding2=false;
+async function seedMichael(){if(seeding2||!role||role.papel!=='dono'||!BK.createUser||!S.cfg||S.cfg.acessosSeed2)return;
+  const b=S.cfg.barbeiros.find(x=>slugId(x.nome)==='michael');if(!b)return;seeding2=true;
+  try{await BK.createUser('michael@barbearia.com','123321');await BK.set('equipe/michael@barbearia.com',{papel:'barbeiro',barbeiroId:b.id,nome:b.nome});
+    S.cfg.acessosSeed2=true;await BK.set('config/geral',clean(S.cfg));toast('Acesso do Michael criado')}catch(e){console.error(e);seeding2=false}}
 const isStaff=()=>!!role;
 const IDDOM='@barbeariaimperio.app.br';
 const idOk=v=>/^[a-z0-9][a-z0-9._-]{2,19}$/.test(v);
