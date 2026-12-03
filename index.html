@@ -170,6 +170,13 @@ td .in[data-f=nome]{min-width:160px}
 .cd{border:1px solid transparent;background:#faf8f2;border-radius:10px;min-height:58px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .cd b{font-size:14px}.cd small{font-size:10.5px;color:var(--ok);font-weight:700;white-space:nowrap;min-height:13px}
 .cd:hover:not(:disabled){border-color:var(--gold)}.cd:disabled{opacity:.35;cursor:default}
+.calt{margin:6px 0 0}.calv{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#f4ecd9;color:var(--navy);font-weight:700;font-size:14px}.calv b{font:800 16px Manrope}.calv span{color:var(--mute);font-weight:600;font-size:12px;white-space:nowrap}
+.soma{padding:16px 18px;border:2px solid var(--gold)}
+.soh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}.soh span{display:block;font:700 17px Cinzel,serif;color:var(--navy)}.soh small{color:var(--mute);font-size:12.5px}
+.sog{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px}.sog>div{background:#faf8f2;border-radius:12px;padding:10px 12px}.sog span{display:block;font-size:12px;color:var(--mute);font-weight:700}.sog b{display:block;font:800 18px Manrope;color:var(--navy);white-space:nowrap}
+.sog .pay{background:var(--navy)}.sog .pay span,.sog .pay small{color:var(--gold2)}.sog .pay b{color:#fff;font-size:22px}.sog .pay small{font-size:11px}
+.sol{margin-top:10px}.sol .li{padding:10px 2px}
+@media(max-width:700px){.sog{grid-template-columns:1fr 1fr}.sog .pay{grid-column:1/-1}}
 .cd.td{border-color:var(--navy)}.cd.in{background:#e6eaf6}.cd.ed{background:var(--navy);color:#fff}.cd.ed small{color:var(--gold2)}
 @media(max-width:600px){.cal{max-width:none}.cd{min-height:46px}.cd small{font-size:9.5px}}
 .mine{padding:18px 20px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--gold)}
@@ -428,28 +435,47 @@ const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agos
 const fatOf=v=>v.tipo==='corte'||v.tipo==='produto'||v.tipo==='entrada'?v.valor:0;
 const kfmt=v=>v>=1000?'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':'R$ '+Math.round(v);
 function segD(){const custom=typeof perD==='object';
-  let h=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${seg('pd',custom?'':perD)}<button class="btn sm ${calOpen||custom?'':'ghost'}" data-cal="toggle" aria-expanded="${calOpen}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${custom?esc(perName(perD)):'Calendário'}</button></div>`;
+  let h=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${seg('pd',custom?'':perD)}<button class="btn sm ${calOpen||custom?'':'gold'}" data-cal="toggle" aria-expanded="${calOpen}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${custom?esc(perName(perD)):'Somar dias'}</button></div>`;
   return h}
-function calPanel(){if(!calOpen)return '';const now=new Date();if(calM==null)calM=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+function calPanel(bid){if(!calOpen)return somaBox(bid);const now=new Date();if(calM==null)calM=new Date(now.getFullYear(),now.getMonth(),1).getTime();
   const m=new Date(calM),y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1),last=new Date(y,mo+1,0).getDate(),today=day0(Date.now());
-  const map={};S.vendas.forEach(v=>{const k=day0(v.ts);map[k]=(map[k]||0)+fatOf(v)});
+  const map={};S.vendas.forEach(v=>{if(bid&&v.barbeiroId!==bid)return;const k=day0(v.ts);map[k]=(map[k]||0)+fatOf(v)});
   const [ra,rb]=typeof perD==='object'?[perD.a,perD.b]:[null,null];
   let cells='';for(let i=0;i<first.getDay();i++)cells+='<span></span>';
   for(let d=1;d<=last;d++){const t=new Date(y,mo,d).getTime(),fut=t>today,inR=ra!=null&&t>=ra&&t<=rb,edge=t===ra||t===rb,f=map[t]||0;
     cells+=`<button class="cd${inR?' in':''}${edge?' ed':''}${t===today?' td':''}" data-cd="${t}" ${fut?'disabled':''} aria-label="${d} de ${MESES[mo]}${f?', '+brl(f):''}"><b>${d}</b><small>${f?kfmt(f):''}</small></button>`}
   const prevQ=(()=>{const d=new Date(today);if(d.getDate()>15)return {a:new Date(y0(d),d.getMonth(),1).getTime(),b:new Date(y0(d),d.getMonth(),15).getTime()};const pm=new Date(d.getFullYear(),d.getMonth()-1,1);return {a:new Date(pm.getFullYear(),pm.getMonth(),16).getTime(),b:new Date(pm.getFullYear(),pm.getMonth()+1,0).getTime()}})();
   const Q=[['1ª quinzena de '+MESES[mo].toLowerCase(),{a:new Date(y,mo,1).getTime(),b:Math.min(new Date(y,mo,15).getTime(),today)}],['2ª quinzena de '+MESES[mo].toLowerCase(),{a:new Date(y,mo,16).getTime(),b:Math.min(new Date(y,mo,last).getTime(),today)}],['Últimos 15 dias',{a:addD(today,-14),b:today}],['Quinzena anterior',prevQ]];
-  const sel=typeof perD==='object'?inP(perD).reduce((a,v)=>a+fatOf(v),0):null;
   return `<div class="card cal sec"><div class="calh"><button class="x" data-cm="-1" aria-label="Mês anterior">‹</button><b>${MESES[mo]} ${y}</b><button class="x" data-cm="1" aria-label="Próximo mês" ${new Date(y,mo+1,1).getTime()>today?'disabled':''}>›</button></div>
    <div class="qk">${Q.map(([n,r],i)=>`<button class="btn sm ghost" data-q15="${i}" ${r.a>today?'disabled':''}>${n}</button>`).join('')}</div>
    <div class="wk">${['D','S','T','Q','Q','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="gd">${cells}</div>
-   <p class="note" style="margin:10px 0 0">${calSel!=null?'Agora toque no último dia.':'Toque no primeiro e no último dia do período.'}${sel!=null?` <b style="color:var(--navy)">${esc(perName(perD))}: ${brl(sel)}</b>`:''}</p></div>`}
+   ${typeof perD==='object'?`<p class="calv">${esc(perName(perD))} · a pagar <b>${brl(somaData(bid).pagar)}</b> <span>detalhes abaixo ↓</span></p>`:''}<p class="note calt">${calSel!=null?'Agora toque no último dia. Ex.: tocou no 1, toque no 5 para somar do dia 1 ao 5.':typeof perD==='object'?'Toque no dia seguinte para somar mais um dia, ou em outro dia para começar de novo.':'Toque no primeiro e no último dia. Ex.: dia 1 e dia 5 somam do 1 ao 5.'}</p></div>${somaBox(bid)}`}
+function somaData(bid){const L=inP(perD).filter(v=>v.tipo!=='prazo');
+  const bs=bid?S.cfg.barbeiros.filter(b=>b.id===bid):S.cfg.barbeiros;
+  const rows=bs.map(b=>({b,s:stats(L.filter(v=>v.barbeiroId===b.id))})).filter(r=>bid||r.s.com||r.s.vales);
+  const all=bid?(rows[0]||{s:stats([])}).s:stats(L);
+  return {rows,all,pagar:rows.reduce((a,r)=>a+Math.max(0,r.s.receber),0),deve:rows.reduce((a,r)=>a+Math.max(0,-r.s.receber),0)}}
+function somaBox(bid){if(typeof perD!=='object')return '';
+  const {rows,all,pagar,deve}=somaData(bid),nd=Math.round((perD.b-perD.a)/864e5)+1,nm=bid&&rows[0]?rows[0].b.nome:'';
+  return `<div class="card soma sec" aria-live="polite"><div class="soh"><div><span>Soma ${perD.a===perD.b?'do dia':'de'} ${esc(perName(perD))}</span><small>${nd} dia${nd>1?'s':''} selecionado${nd>1?'s':''}${calSel!=null?' · toque no último dia':''}</small></div><button class="btn ghost sm" data-cal="clear">Limpar</button></div>
+   <div class="sog"><div><span>${bid?'Comissão':'Comissões'}</span><b>${brl(all.com)}</b></div><div><span>Vales já pagos</span><b>${all.vales?'− '+brl(all.vales):brl(0)}</b></div>
+    <div class="pay"><span>${bid?'A pagar ao '+esc(nm):'Total a pagar aos barbeiros'}</span><b>${brl(pagar)}</b><small>comissão − vales</small></div></div>
+   ${!bid&&rows.length?`<div class="sol">${rows.map(({b,s})=>`<div class="li"><div style="display:flex;align-items:center;gap:10px">${av(b).replace('class="av"','class="av" style="width:30px;height:30px;font-size:12px;background:'+esc(b.cor)+'"')}<div><b>${esc(b.nome)}</b><small>comissão ${brl(s.com)}${s.vales?' − vales '+brl(s.vales):''}</small></div></div><span class="v" style="${s.receber<0?'color:var(--bad)':''}">${s.receber<0?'deve '+brl(-s.receber):brl(s.receber)}</span></div>`).join('')}</div>`:''}
+   ${!bid&&!rows.length?'<div class="empty">Nenhum corte, produto ou vale nesses dias.</div>':''}
+   ${deve?`<p class="note" style="margin:10px 0 0">${bid?'O vale passou da comissão: o barbeiro fica devendo '+brl(deve)+'.':'Quem está com “deve” pegou mais vale do que a comissão desses dias.'}</p>`:''}
+   <p class="note" style="margin:10px 0 0">${bid?`${esc(nm)} faturou <b>${brl(all.vCortes+all.vProds)}</b> nesses dias (${all.cortes} corte${all.cortes===1?'':'s'}${all.prods?', '+all.prods+' produto'+(all.prods===1?'':'s'):''}).`:`Faturamento <b>${brl(all.fat)}</b> · fica para a casa <b>${brl(all.fat-all.com-all.said)}</b>${all.said?' (após comissões e saídas)':' (após comissões)'}.`}</p></div>`}
 const y0=d=>d.getFullYear();
 let Q15=[];
 document.addEventListener('click',e=>{const c=e.target.closest('[data-cal],[data-cm],[data-cd],[data-q15]');if(!c)return;
+  if(c.dataset.cal==='clear'){perD='hoje';calSel=null;render();return}
   if(c.dataset.cal){calOpen=!calOpen;render();return}
   if(c.dataset.cm){const m=new Date(calM);calM=new Date(m.getFullYear(),m.getMonth()+ +c.dataset.cm,1).getTime();needFrom(calM);render();return}
-  if(c.dataset.cd){const t=+c.dataset.cd;if(calSel==null){calSel=t;perD={a:t,b:t}}else{perD={a:Math.min(calSel,t),b:Math.max(calSel,t)};calSel=null}render();return}
+  if(c.dataset.cd){const t=+c.dataset.cd,r=typeof perD==='object'?perD:null;
+    if(calSel!=null){perD={a:Math.min(calSel,t),b:Math.max(calSel,t)};calSel=null}
+    else if(r&&t===addD(r.b,1))perD={a:r.a,b:t};
+    else if(r&&t===addD(r.a,-1))perD={a:t,b:r.b};
+    else{calSel=t;perD={a:t,b:t}}
+    needFrom(perD.a);render();return}
   if(c.dataset.q15!=null){setTimeout(()=>typeof perD==='object'&&needFrom(perD.a),0);const m=new Date(calM),y=m.getFullYear(),mo=m.getMonth(),today=day0(Date.now()),last=new Date(y,mo+1,0).getDate(),d=new Date(today);
     const prevQ=d.getDate()>15?{a:new Date(d.getFullYear(),d.getMonth(),1).getTime(),b:new Date(d.getFullYear(),d.getMonth(),15).getTime()}:{a:new Date(d.getFullYear(),d.getMonth()-1,16).getTime(),b:new Date(d.getFullYear(),d.getMonth(),0).getTime()};
     const Q=[{a:new Date(y,mo,1).getTime(),b:Math.min(new Date(y,mo,15).getTime(),today)},{a:new Date(y,mo,16).getTime(),b:Math.min(new Date(y,mo,last).getTime(),today)},{a:addD(today,-14),b:today},prevQ];
@@ -776,7 +802,7 @@ function dBarbs(){const bs=S.cfg.barbeiros;if(!bs.length)return '<div class="car
   const pgs=L.filter(v=>v.prazoId),today=day0(Date.now());
   const fluxo=L.filter(v=>v.tipo!=='prazo');
   return `<section class="sec"><div class="btabs" role="tablist" aria-label="Barbeiros">${bs.map(x=>{const np=S.prazos.filter(p=>p.barbeiroId===x.id&&!pagoDe(p.id)).length;return `<button role="tab" aria-selected="${x.id===b.id}" class="${x.id===b.id?'on':''}" data-db="${x.id}">${av(x).replace('class="av"','class="av" style="width:32px;height:32px;font-size:13px;background:'+esc(x.cor)+'"')}${esc(x.nome)}${np?` <span class="tag prz">${np}</span>`:''}</button>`}).join('')}</div>
-  <div class="sh"><h2>${esc(b.nome)}</h2>${segD()}</div>${calPanel()}
+  <div class="sh"><h2>${esc(b.nome)}</h2>${segD()}</div>${calPanel(b.id)}
   <div class="kpis"><div class="card kpi"><span>Cortes</span><b>${st.cortes}</b><small>${brl(st.vCortes)}</small></div>
    <div class="card kpi"><span>Produtos</span><b>${st.prods}</b><small>${brl(st.vProds)}</small></div>
    <div class="card kpi"><span>Comissão</span><b>${brl(st.com)}</b><small>cortes ${brl(st.cCortes)} · produtos ${brl(st.cProds)}</small></div>
